@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-04
+
 ### Fixed
 
 - No "no snapshot" warning when the transaction installs pala itself: the
@@ -71,7 +73,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/iceM0nger/pala/releases/tag/v0.2.2
 [0.2.1]: https://github.com/iceM0nger/pala/releases/tag/v0.2.1
 [0.2.0]: https://github.com/iceM0nger/pala/releases/tag/v0.2.0
 [0.1.0]: https://github.com/iceM0nger/pala/releases/tag/v0.1.0
