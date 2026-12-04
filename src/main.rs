@@ -323,7 +323,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     }
     if !done.is_empty() {
         let changes = done.iter().flat_map(|s| s.changes.clone()).collect();
-        match history::record(label, changes) {
+        match history::record(&format!("pala {label}"), changes) {
             Ok(id) => println!("{}", style(format!("Saved as history entry #{id}")).dim()),
             Err(e) => ui::warn(format!("could not save history: {e:#}")),
         }

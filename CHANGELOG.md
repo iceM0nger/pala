@@ -11,6 +11,13 @@ and pala uses [Semantic Versioning](https://semver.org/).
 - No "no snapshot" warning when the transaction installs pala itself: the
   pre-transaction hook did not exist yet when that transaction started.
 
+### Changed
+
+- Shorter history commands: hook entries show `pacman -U psmoveapi-git · via
+  arch-update › paru` instead of the full command line with file paths and
+  frontend flags; pala's own entries show `pala -Syu`. Existing entries are
+  shown the same way.
+
 ## [0.2.1] - 2026-12-04
 
 ### Fixed

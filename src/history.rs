@@ -64,6 +64,47 @@ pub fn record(command: &str, changes: Vec<Change>) -> Result<u32> {
     Ok(id)
 }
 
+/// The command as shown in the list. Older entries were saved without the
+/// "pala" in front, and hook entries with pacman's full command line.
+pub fn display_command(cmd: &str) -> String {
+    let (main, via) = match cmd.split_once(" · via ") {
+        Some((m, v)) => (m, Some(v)),
+        None => (cmd, None),
+    };
+    let first = main.split_whitespace().next().unwrap_or("");
+    let main = if first == "pacman" {
+        let words: Vec<String> = main
+            .trim_end_matches('…')
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        crate::hook::shorten(&words)
+    } else if first.starts_with('-')
+        || matches!(
+            first,
+            "install"
+                | "i"
+                | "remove"
+                | "rm"
+                | "r"
+                | "upgrade"
+                | "up"
+                | "u"
+                | "update"
+                | "history"
+                | "h"
+        )
+    {
+        format!("pala {main}")
+    } else {
+        main.to_string()
+    };
+    match via {
+        Some(v) => format!("{main} · via {v}"),
+        None => main,
+    }
+}
+
 pub fn get(id: u32) -> Result<Entry> {
     load()?
         .into_iter()
@@ -81,7 +122,7 @@ pub fn print_list() -> Result<()> {
     for e in all.iter().rev() {
         t.add_row(vec![
             Cell::new(e.id).fg(Color::Cyan),
-            Cell::new(&e.command),
+            Cell::new(display_command(&e.command)),
             Cell::new(&e.date),
             Cell::new(e.changes.len()),
             Cell::new(&e.user).fg(Color::DarkGrey),
@@ -96,7 +137,7 @@ pub fn print_info(id: u32) -> Result<()> {
     println!(
         "{} {}  {}  {}",
         style(format!("#{}", e.id)).cyan().bold(),
-        style(&e.command).bold(),
+        style(display_command(&e.command)).bold(),
         e.date,
         style(&e.user).dim()
     );
@@ -172,4 +213,28 @@ pub fn undo_specs(id: u32, conf: &PacConf) -> Result<Vec<(Vec<String>, Vec<Strin
         specs.push((vec!["-S".to_string()], repo));
     }
     Ok(specs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn displays_commands() {
+        assert_eq!(display_command("-Syu"), "pala -Syu");
+        assert_eq!(display_command("pala -Syu"), "pala -Syu");
+        assert_eq!(display_command("upgrade -y"), "pala upgrade -y");
+        assert_eq!(
+            display_command(
+                "pacman --upgrade --color=always --noconfirm -- psmoveapi-git-4.0.12.206.g256b629-1-x86_64\u{2026} · via arch-update › paru"
+            ),
+            "pacman -U psmoveapi-git · via arch-update › paru"
+        );
+        assert_eq!(
+            display_command(
+                "pacman --upgrade --color=always --noconfirm -- freerdp-git-3.34.1.r261.gb761b3b-1-x86_64.\u{2026} · via arch-update › paru"
+            ),
+            "pacman -U freerdp-git · via arch-update › paru"
+        );
+    }
 }

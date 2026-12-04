@@ -250,7 +250,7 @@ fn frontend_name(proc_root: &Path, pid: u32, comm: &str) -> Option<String> {
 }
 
 /// pacman's command line, without file paths and with options kept short.
-fn shorten(args: &[String]) -> String {
+pub fn shorten(args: &[String]) -> String {
     // A script started through its interpreter: name the script.
     let interp = |a: &String| {
         let base = a.rsplit('/').next().unwrap_or(a);
@@ -260,20 +260,78 @@ fn shorten(args: &[String]) -> String {
         Some(first) if args.len() > 1 && interp(first) => &args[1..],
         _ => args,
     };
-    let mut out: Vec<String> = Vec::new();
-    for (i, a) in args.iter().enumerate() {
-        let a = if i == 0 || a.contains('/') {
-            a.rsplit('/').next().unwrap_or(a).to_string()
-        } else {
-            a.clone()
+    let Some((cmd, rest)) = args.split_first() else {
+        return String::new();
+    };
+    let mut out = vec![cmd.rsplit('/').next().unwrap_or(cmd).to_string()];
+    let mut pkgs: Vec<String> = Vec::new();
+    for a in rest {
+        let a = a.as_str();
+        // Noise frontends add, not what the transaction did.
+        if a == "--"
+            || a.starts_with("--color")
+            || matches!(a, "--noconfirm" | "--confirm" | "--noprogressbar")
+        {
+            continue;
+        }
+        let op = match a {
+            "--sync" => "-S",
+            "--upgrade" => "-U",
+            "--remove" => "-R",
+            "--database" => "-D",
+            "--query" => "-Q",
+            "--files" => "-F",
+            _ => "",
         };
-        out.push(a);
+        if !op.is_empty() {
+            out.push(op.to_string());
+        } else if a.contains(".pkg.tar") || ends_with_arch(a) {
+            pkgs.push(package_name(a));
+        } else if a.starts_with('-') {
+            out.push(a.to_string());
+        } else {
+            pkgs.push(a.rsplit('/').next().unwrap_or(a).to_string());
+        }
+    }
+    const SHOWN: usize = 3;
+    let more = pkgs.len().saturating_sub(SHOWN);
+    out.extend(pkgs.into_iter().take(SHOWN));
+    if more > 0 {
+        out.push(format!("+{more} more"));
     }
     let mut s = out.join(" ");
-    if s.chars().count() > 90 {
-        s = s.chars().take(89).collect::<String>() + "…";
+    if s.chars().count() > 70 {
+        s = s.chars().take(69).collect::<String>() + "…";
     }
     s
+}
+
+/// A package file name cut short after its architecture ("...-1-x86_64.").
+fn ends_with_arch(a: &str) -> bool {
+    let a = a.trim_end_matches('.');
+    a.rsplit('-').next().is_some_and(|arch| {
+        matches!(
+            arch,
+            "any" | "x86_64" | "x86_64_v2" | "x86_64_v3" | "x86_64_v4" | "aarch64" | "i686"
+        )
+    }) && a.matches('-').count() >= 3
+}
+
+/// "/cache/freerdp-git-3.34.1.r261.gb761b3b-1-x86_64.pkg.tar.zst" -> "freerdp-git"
+fn package_name(file: &str) -> String {
+    let base = file.rsplit('/').next().unwrap_or(file);
+    let stem = base
+        .split(".pkg.tar")
+        .next()
+        .unwrap_or(base)
+        .trim_end_matches('.');
+    // name-pkgver-pkgrel-arch: drop the last three fields.
+    let parts: Vec<&str> = stem.rsplitn(4, '-').collect();
+    if parts.len() == 4 {
+        parts[3].to_string()
+    } else {
+        stem.to_string()
+    }
 }
 
 fn read_comm(root: &Path, pid: u32) -> Option<String> {
@@ -468,10 +526,24 @@ mod tests {
         .iter()
         .map(|s| s.to_string())
         .collect();
-        assert_eq!(
-            shorten(&args),
-            "pacman -U --noconfirm freerdp-git-3.34-1-x86_64.pkg.tar.zst"
-        );
+        assert_eq!(shorten(&args), "pacman -U freerdp-git");
+        let paru: Vec<String> = [
+            "pacman",
+            "--upgrade",
+            "--color=always",
+            "--noconfirm",
+            "--",
+            "/home/u/.cache/paru/clone/psmoveapi-git/psmoveapi-git-4.0.12.206.g256b629-1-x86_64.pkg.tar.zst",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(shorten(&paru), "pacman -U psmoveapi-git");
+        let many: Vec<String> = ["pacman", "-S", "--needed", "a", "b", "c", "d", "e"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(shorten(&many), "pacman -S --needed a b c +2 more");
         let script: Vec<String> = ["/bin/bash", "/usr/bin/pacman", "-Syu"]
             .iter()
             .map(|s| s.to_string())
