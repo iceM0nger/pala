@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to pala are listed here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and pala uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
+
+First release.
+
+### Added
+
+- pacman-compatible command line: `-Syu`, `-Syyu`, `-S`, `-R*`, `-U`, with
+  pacman's options (`--needed`, `--ignore`, `--overwrite`, `--asdeps`, `-dd` …).
+  Queries and maintenance (`-Ss`, `-Si`, `-Q*`, `-Sc`, `-F`, `-D`, `-T`) are
+  passed straight to pacman, through sudo only where needed.
+- Word commands: `install`, `remove`, `upgrade`, `history`.
+- Plan view with one aligned grid for Installing, Upgrading, Downgrading,
+  Reinstalling and Removing, plus a single Total line.
+- Sections for packages pacman leaves alone: Warning (installed version newer
+  than the repo), Held back (`IgnorePkg`/`IgnoreGroup`, `--ignore`) and
+  Skipped (`--needed`).
+- Live database sync list, with the real status taken from the database files.
+- Parallel downloads into pacman's cache, following `ParallelDownloads`, with
+  mirror fallback and signature files.
+- Full-width framed progress bars for downloads and installs.
+- Transaction history with `history`, `history info` and `history undo`.
+- Summary with time taken, data downloaded and disk change.
+- Database lock handling: wait for a running package manager, offer to remove
+  a stale lock (automatic with `--noconfirm`).
+- `pala.conf` for colors, read from `/etc`, `~/.config/pala` and `$PALA_CONF`.
+- `--dry-run` for every transaction.
+- Arch `PKGBUILD` and a GitHub release workflow.
+
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/iceM0nger/pala/releases/tag/v0.1.0

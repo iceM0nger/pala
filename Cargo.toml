@@ -1,0 +1,29 @@
+[package]
+name = "pala"
+version = "0.1.0"
+edition = "2024"
+description = "A new fresh look for pacman: a Nala-style frontend with tables, parallel downloads, progress bars, history and undo"
+license = "MIT"
+repository = "https://github.com/iceM0nger/pala"
+readme = "README.md"
+keywords = ["pacman", "arch", "cachyos", "package-manager", "nala"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+anyhow = "1.0.105"
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+comfy-table = "7"
+console = "0.15"
+indicatif = "0.17"
+libc = "0.2.191"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+ureq = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

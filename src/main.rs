@@ -1,0 +1,310 @@
+mod compat;
+mod conf;
+mod download;
+mod exec;
+mod history;
+mod pacman;
+mod plan;
+mod theme;
+mod ui;
+mod vercmp;
+
+use anyhow::{Context, Result};
+use clap::{Args, Parser, Subcommand};
+use conf::PacConf;
+use console::style;
+use std::time::Instant;
+
+#[derive(Parser)]
+#[command(
+    name = "pala",
+    version,
+    about = "A new fresh look for pacman",
+    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables."
+)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Args, Clone, Copy)]
+struct TxOpts {
+    /// Don't ask for confirmation
+    #[arg(short = 'y', long)]
+    assume_yes: bool,
+    /// Show what would happen, change nothing
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Install packages (pacman -S)
+    #[command(visible_alias = "i")]
+    Install {
+        #[arg(required = true)]
+        packages: Vec<String>,
+        /// Skip packages that are already up to date
+        #[arg(long)]
+        needed: bool,
+        #[command(flatten)]
+        opts: TxOpts,
+    },
+    /// Remove packages (pacman -R)
+    #[command(visible_aliases = ["rm", "r"])]
+    Remove {
+        #[arg(required = true)]
+        packages: Vec<String>,
+        /// Also remove dependencies nothing else needs (-Rs)
+        #[arg(short = 's', long)]
+        recursive: bool,
+        #[command(flatten)]
+        opts: TxOpts,
+    },
+    /// Refresh databases and upgrade the system (pacman -Syu)
+    #[command(visible_aliases = ["up", "u", "update"])]
+    Upgrade {
+        /// Don't refresh the sync databases first
+        #[arg(long)]
+        no_refresh: bool,
+        #[command(flatten)]
+        opts: TxOpts,
+    },
+    /// Show or undo past transactions
+    #[command(visible_alias = "h")]
+    History {
+        #[command(subcommand)]
+        action: Option<HistCmd>,
+    },
+}
+
+#[derive(Subcommand)]
+enum HistCmd {
+    /// List transactions (default)
+    List,
+    /// Show what one transaction changed
+    Info { id: u32 },
+    /// Reverse a transaction
+    Undo {
+        id: u32,
+        #[command(flatten)]
+        opts: TxOpts,
+    },
+}
+
+fn main() {
+    // Die quietly on a closed pipe (`pala -Ss foo | head`) instead of panicking.
+    // SAFETY: called before any threads exist.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+    if let Err(e) = run() {
+        eprintln!("{} {e:#}", style("error:").red().bold());
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    if compat::is_pacman_style(&raw) {
+        return run_pacman_style(&raw);
+    }
+    let cli = Cli::parse();
+    let needs_root = match &cli.cmd {
+        Cmd::Install { opts, .. } | Cmd::Remove { opts, .. } | Cmd::Upgrade { opts, .. } => {
+            !opts.dry_run
+        }
+        Cmd::History {
+            action: Some(HistCmd::Undo { opts, .. }),
+        } => !opts.dry_run,
+        _ => false,
+    };
+    if needs_root {
+        ensure_root()?;
+    }
+    let label: String = std::env::args().skip(1).collect::<Vec<_>>().join(" ");
+
+    match cli.cmd {
+        Cmd::Install {
+            packages,
+            needed,
+            opts,
+        } => {
+            let mut op = vec!["-S".to_string()];
+            if needed {
+                op.push("--needed".into());
+            }
+            transaction(&label, vec![(op, packages)], opts)
+        }
+        Cmd::Remove {
+            packages,
+            recursive,
+            opts,
+        } => {
+            let op = if recursive { "-Rs" } else { "-R" };
+            transaction(&label, vec![(vec![op.into()], packages)], opts)
+        }
+        Cmd::Upgrade { no_refresh, opts } => {
+            if opts.dry_run {
+                println!(
+                    "{}",
+                    style("dry run: using the current sync databases").dim()
+                );
+            } else if !no_refresh {
+                refresh(1, &[], opts.assume_yes)?;
+            }
+            transaction(&label, vec![(vec!["-Su".into()], vec![])], opts)
+        }
+        Cmd::History { action } => match action.unwrap_or(HistCmd::List) {
+            HistCmd::List => history::print_list(),
+            HistCmd::Info { id } => history::print_info(id),
+            HistCmd::Undo { id, opts } => {
+                let conf = PacConf::load()?;
+                let specs = history::undo_specs(id, &conf)?;
+                if specs.is_empty() {
+                    println!("{} Nothing to undo.", style("::").blue().bold());
+                    return Ok(());
+                }
+                transaction(&label, specs, opts)
+            }
+        },
+    }
+}
+
+/// `pala -Syu`, `pala -S foo`, `pala -Rns foo`, `pala -Ss foo`...
+fn run_pacman_style(raw: &[String]) -> Result<()> {
+    let label = raw.join(" ");
+    match compat::parse(raw) {
+        compat::Mode::Passthrough { args, needs_root } => passthrough(&args, needs_root),
+        compat::Mode::Refresh { level, extra } => {
+            ensure_root()?;
+            refresh(level, &extra, raw.iter().any(|a| a == "--noconfirm"))
+        }
+        compat::Mode::Transaction {
+            refresh: level,
+            op,
+            targets,
+            assume_yes,
+            dry_run,
+            extra,
+        } => {
+            if !dry_run {
+                ensure_root()?;
+                if level > 0 {
+                    refresh(level, &extra, assume_yes)?;
+                }
+            } else if level > 0 {
+                println!(
+                    "{}",
+                    style("dry run: using the current sync databases").dim()
+                );
+            }
+            transaction(
+                &label,
+                vec![(op, targets)],
+                TxOpts {
+                    assume_yes,
+                    dry_run,
+                },
+            )
+        }
+    }
+}
+
+/// Run pacman as-is (through sudo if it needs root) and exit with its status.
+fn passthrough(args: &[String], needs_root: bool) -> Result<()> {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: geteuid has no preconditions.
+    let root = unsafe { libc::geteuid() } == 0 || std::env::var_os("PALA_SKIP_ROOT").is_some();
+    let mut cmd = if needs_root && !root {
+        let mut c = std::process::Command::new("sudo");
+        c.arg("--").arg(pacman::bin());
+        c
+    } else {
+        std::process::Command::new(pacman::bin())
+    };
+    let err = cmd.args(args).exec();
+    Err(err).context("failed to run pacman")
+}
+
+/// `-Sy` (level 1) or `-Syy` (level 2, force).
+fn refresh(level: usize, extra: &[String], assume_yes: bool) -> Result<()> {
+    PacConf::load()?.ensure_unlocked(assume_yes)?;
+    exec::sync_dbs(level, extra)
+}
+
+fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts) -> Result<()> {
+    let conf = PacConf::load()?;
+    let sp = ui::spinner("Resolving dependencies...");
+    let steps: Result<Vec<plan::Step>> = specs
+        .into_iter()
+        .map(|(op, t)| plan::plan_step(&conf, op, t))
+        .collect();
+    sp.finish_and_clear();
+    let steps = steps?;
+    let notices: Vec<pacman::Notice> = steps.iter().flat_map(|s| s.notices.clone()).collect();
+    let steps: Vec<plan::Step> = steps
+        .into_iter()
+        .filter(|s| !s.changes.is_empty())
+        .collect();
+    if steps.is_empty() {
+        ui::print_plan(&[], &notices);
+        println!("\n{} Nothing to do.", style("::").blue().bold());
+        return Ok(());
+    }
+
+    ui::print_plan(&steps, &notices);
+    ui::print_total(&steps);
+    if opts.dry_run {
+        return Ok(());
+    }
+    if !opts.assume_yes && !ui::confirm("Do you want to continue?")? {
+        println!("Aborted.");
+        return Ok(());
+    }
+    conf.ensure_unlocked(opts.assume_yes)?;
+
+    let start = Instant::now();
+    let all: Vec<&plan::Change> = steps.iter().flat_map(|s| &s.changes).collect();
+    let downloaded = download::fetch(&all, &conf)?;
+
+    let mut done: Vec<plan::Step> = Vec::new();
+    let mut failure = None;
+    for step in &steps {
+        match exec::run_step(step) {
+            Ok(()) => done.push(step.clone()),
+            Err(e) => {
+                failure = Some(e);
+                break;
+            }
+        }
+    }
+    if !done.is_empty() {
+        let changes = done.iter().flat_map(|s| s.changes.clone()).collect();
+        match history::record(label, changes) {
+            Ok(id) => println!("{}", style(format!("Saved as history entry #{id}")).dim()),
+            Err(e) => ui::warn(format!("could not save history: {e:#}")),
+        }
+    }
+    if let Some(e) = failure {
+        return Err(e);
+    }
+    ui::print_summary(start.elapsed(), downloaded, &done);
+    Ok(())
+}
+
+/// Re-run pala through sudo for commands that change the system.
+fn ensure_root() -> Result<()> {
+    // SAFETY: geteuid has no preconditions.
+    if unsafe { libc::geteuid() } == 0 || std::env::var_os("PALA_SKIP_ROOT").is_some() {
+        return Ok(());
+    }
+    use std::os::unix::process::CommandExt;
+    let exe = std::env::current_exe().context("cannot find the pala binary")?;
+    let err = std::process::Command::new("sudo")
+        .arg("--")
+        .arg(exe)
+        .args(std::env::args_os().skip(1))
+        .exec();
+    Err(err).context("failed to re-run with sudo")
+}

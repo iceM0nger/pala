@@ -1,0 +1,126 @@
+<div align="center">
+
+# pala
+
+### A new fresh look for pacman
+
+What [Nala](https://gitlab.com/volian/nala) is to apt, **pala** is to pacman:
+the same commands you already know, with a clean, colorful view of every transaction.
+
+![pala -Syu](docs/demo.svg)
+
+</div>
+
+---
+
+pala **wraps pacman, it does not replace it**. pacman still resolves dependencies,
+checks signatures, runs hooks and reads `/etc/pacman.conf`. pala shows you what
+will happen, downloads in parallel, draws the progress and remembers what changed.
+
+Built for Arch Linux and CachyOS.
+
+## Features
+
+- **pacman syntax**: `pala -Syu`, `pala -S pkg`, `pala -Rns pkg`, `pala -U file`.
+  Everything else (`-Ss`, `-Si`, `-Q*`, `-Sc`, `-F`, `-D` …) goes straight to pacman.
+- **Clear plans**: aligned sections for *Installing*, *Upgrading* (`old → new`),
+  *Downgrading*, *Reinstalling* and *Removing*, with repo and size, then one
+  *Total* line: package counts, download size and disk change.
+- **Nothing hidden**: packages pacman leaves alone get their own sections:
+  *Warning* (installed version newer than the repo), *Held back*
+  (`IgnorePkg`/`IgnoreGroup`) and *Skipped* (`--needed`).
+- **Live repo sync**: every repo listed as ✓ up to date or ↓ updated.
+- **Parallel downloads** into pacman's cache, following `ParallelDownloads`,
+  with fallback to every mirror of the repo.
+- **Framed progress bars** for downloads and installs, full terminal width.
+- **History and undo**: `pala history`, `pala history info <id>`, `pala history undo <id>`.
+- **Summary**: time taken, data downloaded, disk space used or freed.
+- **Lock handling**: waits while another package manager runs, offers to remove
+  a stale `db.lck`.
+- **Your colors**: every color can be changed in `pala.conf`.
+
+## Install
+
+### Arch / CachyOS package
+
+```bash
+git clone https://github.com/iceM0nger/pala.git
+cd pala/packaging/arch
+makepkg -si
+```
+
+This installs `/usr/bin/pala`, the default config in `/etc/pala.conf` and the docs.
+
+### Release binary
+
+Download `pala-<version>-x86_64-linux.tar.gz` from
+[Releases](https://github.com/iceM0nger/pala/releases), then:
+
+```bash
+tar xf pala-*-x86_64-linux.tar.gz
+sudo install -Dm755 pala-*/pala /usr/local/bin/pala
+```
+
+### From source
+
+```bash
+cargo build --release
+sudo install -Dm755 target/release/pala /usr/local/bin/pala
+```
+
+## Usage
+
+| Command | What it does |
+|---|---|
+| `pala -Syu` | refresh and upgrade the system |
+| `pala -Syyu` | force-refresh, then upgrade |
+| `pala -S neovim` | install |
+| `pala -S --needed base-devel` | install, skip what is up to date |
+| `pala -Rns neovim` | remove with unneeded deps and config files |
+| `pala -U ./pkg.pkg.tar.zst` | install a local package |
+| `pala -Ss vim`, `pala -Qi bash` … | passed straight to pacman |
+| `pala history` | list past transactions |
+| `pala history info 3` | what transaction 3 changed |
+| `pala history undo 3` | reverse transaction 3 |
+
+Add `--dry-run` to any transaction to see the plan without changing anything.
+`--noconfirm` / `-y` skips the question.
+
+Prefer words? `pala install`, `pala remove`, `pala upgrade` work too.
+
+pala re-runs itself with `sudo` when a command needs root.
+
+## Configuration
+
+Colors live in `pala.conf`. Files are read in this order, later ones win:
+
+1. `/etc/pala.conf`
+2. `~/.config/pala/pala.conf` (also found when pala runs through sudo)
+3. `$PALA_CONF`
+
+```ini
+[colors]
+name        = #3355ff
+old_version = #e5c07b
+new_version = #1e8c1e
+repo        = #a040f0
+size        = #ff66d9
+frame       = #8ab43c
+```
+
+A color is a name (`red`, `dark_green`, `purple` …), `#rrggbb`, a palette
+number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
+
+## How it works
+
+1. `pacman --print` gives the full plan (dependencies included), without root.
+2. pala adds versions, sizes and the packages pacman would skip, and shows the plan.
+3. Packages are downloaded in parallel into pacman's cache.
+4. `pacman --noconfirm` runs the transaction; pala turns its output into the progress bar.
+5. The result is saved to `/var/lib/pala/history.json`.
+
+More detail in [docs/PLAN.md](docs/PLAN.md).
+
+## License
+
+[MIT](LICENSE)

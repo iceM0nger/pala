@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="912" height="1206" viewBox="0 0 912 1206">
+<style>text{font-family:"JetBrains Mono","Fira Code","DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.b{font-weight:700}.d{opacity:.6}</style>
+<rect width="912" height="1206" rx="10" fill="#1e1e2e"/>
+<rect width="912" height="32" rx="10" fill="#181825"/><rect y="22" width="912" height="10" fill="#181825"/>
+<circle cx="20" cy="16" r="6" fill="#f38ba8"/><circle cx="40" cy="16" r="6" fill="#f9e2af"/><circle cx="60" cy="16" r="6" fill="#a6e3a1"/>
+<text x="456.0" y="21" fill="#6c7086" text-anchor="middle" style="font-size:12px">pala</text>
+<text x="18.0" y="67.0" fill="#a6e3a1" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">❯</text>
+<text x="34.9" y="67.0" fill="#cdd6f4" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">pala -Syu</text>
+<text x="18.0" y="86.0" fill="#89b4fa" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">::</text>
+<text x="43.3" y="86.0" fill="#cdd6f4" class="b" textLength="261.3" lengthAdjust="spacingAndGlyphs">Synchronizing package databases</text>
+<text x="26.4" y="105.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="43.3" y="105.0" fill="#a040f0" textLength="118.0" lengthAdjust="spacingAndGlyphs">cachyos-znver4</text>
+<text x="228.8" y="105.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">up to date</text>
+<text x="26.4" y="124.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="43.3" y="124.0" fill="#a040f0" textLength="160.2" lengthAdjust="spacingAndGlyphs">cachyos-core-znver4</text>
+<text x="228.8" y="124.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">up to date</text>
+<text x="26.4" y="143.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="43.3" y="143.0" fill="#a040f0" textLength="168.6" lengthAdjust="spacingAndGlyphs">cachyos-extra-znver4</text>
+<text x="228.8" y="143.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">up to date</text>
+<text x="26.4" y="162.0" fill="#94e2d5" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">↓</text>
+<text x="43.3" y="162.0" fill="#a040f0" textLength="59.0" lengthAdjust="spacingAndGlyphs">cachyos</text>
+<text x="228.8" y="162.0" fill="#a6e3a1" textLength="59.0" lengthAdjust="spacingAndGlyphs">updated</text>
+<text x="26.4" y="181.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="43.3" y="181.0" fill="#a040f0" textLength="33.7" lengthAdjust="spacingAndGlyphs">core</text>
+<text x="228.8" y="181.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">up to date</text>
+<text x="26.4" y="200.0" fill="#94e2d5" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">↓</text>
+<text x="43.3" y="200.0" fill="#a040f0" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="228.8" y="200.0" fill="#a6e3a1" textLength="59.0" lengthAdjust="spacingAndGlyphs">updated</text>
+<text x="26.4" y="219.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="43.3" y="219.0" fill="#a040f0" textLength="67.4" lengthAdjust="spacingAndGlyphs">multilib</text>
+<text x="228.8" y="219.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">up to date</text>
+<text x="43.3" y="238.0" fill="#cdd6f4" class="d" textLength="193.9" lengthAdjust="spacingAndGlyphs">2 updated, 5 up to date</text>
+<text x="18.0" y="276.0" fill="#89b4fa" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">::</text>
+<text x="43.3" y="276.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">Upgrading</text>
+<text x="26.4" y="295.0" fill="#3355ff" class="b" textLength="109.6" lengthAdjust="spacingAndGlyphs">cachyos-hello</text>
+<text x="237.2" y="295.0" fill="#e5c07b" textLength="67.4" lengthAdjust="spacingAndGlyphs">0.28.1-2</text>
+<text x="363.6" y="295.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="295.0" fill="#1e8c1e" textLength="67.4" lengthAdjust="spacingAndGlyphs">0.28.2-1</text>
+<text x="523.8" y="295.0" fill="#a040f0" textLength="59.0" lengthAdjust="spacingAndGlyphs">cachyos</text>
+<text x="726.1" y="295.0" fill="#ff66d9" textLength="67.4" lengthAdjust="spacingAndGlyphs">4.05 MiB</text>
+<text x="26.4" y="314.0" fill="#3355ff" class="b" textLength="25.3" lengthAdjust="spacingAndGlyphs">cef</text>
+<text x="237.2" y="314.0" fill="#e5c07b" textLength="75.9" lengthAdjust="spacingAndGlyphs">158.0.6-1</text>
+<text x="363.6" y="314.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="314.0" fill="#1e8c1e" textLength="75.9" lengthAdjust="spacingAndGlyphs">158.0.7-1</text>
+<text x="523.8" y="314.0" fill="#a040f0" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="709.3" y="314.0" fill="#ff66d9" textLength="84.3" lengthAdjust="spacingAndGlyphs">123.31 MiB</text>
+<text x="26.4" y="333.0" fill="#3355ff" class="b" textLength="126.4" lengthAdjust="spacingAndGlyphs">kirigami-addons</text>
+<text x="237.2" y="333.0" fill="#e5c07b" textLength="84.3" lengthAdjust="spacingAndGlyphs">1.16.1-1.1</text>
+<text x="363.6" y="333.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="333.0" fill="#1e8c1e" textLength="84.3" lengthAdjust="spacingAndGlyphs">1.16.2-1.1</text>
+<text x="523.8" y="333.0" fill="#a040f0" textLength="168.6" lengthAdjust="spacingAndGlyphs">cachyos-extra-znver4</text>
+<text x="726.1" y="333.0" fill="#ff66d9" textLength="67.4" lengthAdjust="spacingAndGlyphs">2.68 MiB</text>
+<text x="26.4" y="352.0" fill="#3355ff" class="b" textLength="59.0" lengthAdjust="spacingAndGlyphs">libvirt</text>
+<text x="237.2" y="352.0" fill="#e5c07b" textLength="109.6" lengthAdjust="spacingAndGlyphs">1:12.10.0-1.1</text>
+<text x="363.6" y="352.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="352.0" fill="#1e8c1e" textLength="109.6" lengthAdjust="spacingAndGlyphs">1:12.10.0-2.1</text>
+<text x="523.8" y="352.0" fill="#a040f0" textLength="168.6" lengthAdjust="spacingAndGlyphs">cachyos-extra-znver4</text>
+<text x="726.1" y="352.0" fill="#ff66d9" textLength="67.4" lengthAdjust="spacingAndGlyphs">9.96 MiB</text>
+<text x="26.4" y="371.0" fill="#3355ff" class="b" textLength="50.6" lengthAdjust="spacingAndGlyphs">neovim</text>
+<text x="237.2" y="371.0" fill="#e5c07b" textLength="84.3" lengthAdjust="spacingAndGlyphs">0.12.6-1.1</text>
+<text x="363.6" y="371.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="371.0" fill="#1e8c1e" textLength="84.3" lengthAdjust="spacingAndGlyphs">0.12.7-1.1</text>
+<text x="523.8" y="371.0" fill="#a040f0" textLength="168.6" lengthAdjust="spacingAndGlyphs">cachyos-extra-znver4</text>
+<text x="726.1" y="371.0" fill="#ff66d9" textLength="67.4" lengthAdjust="spacingAndGlyphs">7.26 MiB</text>
+<text x="26.4" y="390.0" fill="#3355ff" class="b" textLength="59.0" lengthAdjust="spacingAndGlyphs">ntfs-3g</text>
+<text x="237.2" y="390.0" fill="#e5c07b" textLength="109.6" lengthAdjust="spacingAndGlyphs">2026.9.28-1.1</text>
+<text x="363.6" y="390.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="390.0" fill="#1e8c1e" textLength="118.0" lengthAdjust="spacingAndGlyphs">2026.11.30-1.1</text>
+<text x="523.8" y="390.0" fill="#a040f0" textLength="168.6" lengthAdjust="spacingAndGlyphs">cachyos-extra-znver4</text>
+<text x="717.7" y="390.0" fill="#ff66d9" textLength="75.9" lengthAdjust="spacingAndGlyphs">64.67 KiB</text>
+<text x="26.4" y="409.0" fill="#3355ff" class="b" textLength="92.7" lengthAdjust="spacingAndGlyphs">python-idna</text>
+<text x="237.2" y="409.0" fill="#e5c07b" textLength="50.6" lengthAdjust="spacingAndGlyphs">3.20-1</text>
+<text x="363.6" y="409.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="409.0" fill="#1e8c1e" textLength="50.6" lengthAdjust="spacingAndGlyphs">3.21-1</text>
+<text x="523.8" y="409.0" fill="#a040f0" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="717.7" y="409.0" fill="#ff66d9" textLength="75.9" lengthAdjust="spacingAndGlyphs">93.54 KiB</text>
+<text x="26.4" y="428.0" fill="#3355ff" class="b" textLength="101.2" lengthAdjust="spacingAndGlyphs">virt-manager</text>
+<text x="237.2" y="428.0" fill="#e5c07b" textLength="59.0" lengthAdjust="spacingAndGlyphs">5.1.0-4</text>
+<text x="363.6" y="428.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="428.0" fill="#1e8c1e" textLength="59.0" lengthAdjust="spacingAndGlyphs">5.1.0-5</text>
+<text x="523.8" y="428.0" fill="#a040f0" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="709.3" y="428.0" fill="#ff66d9" textLength="84.3" lengthAdjust="spacingAndGlyphs">656.30 KiB</text>
+<text x="26.4" y="447.0" fill="#3355ff" class="b" textLength="193.9" lengthAdjust="spacingAndGlyphs">zsh-theme-powerlevel10k</text>
+<text x="237.2" y="447.0" fill="#e5c07b" textLength="92.7" lengthAdjust="spacingAndGlyphs">1:1.20.18-1</text>
+<text x="363.6" y="447.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">→</text>
+<text x="388.9" y="447.0" fill="#1e8c1e" textLength="84.3" lengthAdjust="spacingAndGlyphs">1:1.21.0-1</text>
+<text x="523.8" y="447.0" fill="#a040f0" textLength="59.0" lengthAdjust="spacingAndGlyphs">cachyos</text>
+<text x="709.3" y="447.0" fill="#ff66d9" textLength="84.3" lengthAdjust="spacingAndGlyphs">851.64 KiB</text>
+<text x="18.0" y="485.0" fill="#89b4fa" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">::</text>
+<text x="43.3" y="485.0" fill="#f9e2af" class="b" textLength="59.0" lengthAdjust="spacingAndGlyphs">Warning</text>
+<text x="110.7" y="485.0" fill="#cdd6f4" class="d" textLength="598.5" lengthAdjust="spacingAndGlyphs">(repo version &lt; installed version · not upgraded, -Suu would downgrade)</text>
+<text x="26.4" y="504.0" fill="#3355ff" class="b" textLength="42.1" lengthAdjust="spacingAndGlyphs">spice</text>
+<text x="237.2" y="504.0" fill="#e5c07b" textLength="67.4" lengthAdjust="spacingAndGlyphs">0.16.0-5</text>
+<text x="363.6" y="504.0" fill="#585b70" textLength="8.4" lengthAdjust="spacingAndGlyphs">&lt;</text>
+<text x="388.9" y="504.0" fill="#1e8c1e" textLength="84.3" lengthAdjust="spacingAndGlyphs">0.16.0-5.1</text>
+<text x="523.8" y="504.0" fill="#a040f0" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="18.0" y="542.0" fill="#cdd6f4" class="b" textLength="42.1" lengthAdjust="spacingAndGlyphs">Total</text>
+<text x="77.0" y="542.0" fill="#cdd6f4" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="93.9" y="542.0" fill="#cdd6f4" textLength="59.0" lengthAdjust="spacingAndGlyphs">upgrade</text>
+<text x="161.3" y="542.0" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="178.2" y="542.0" fill="#cdd6f4" class="b" textLength="84.3" lengthAdjust="spacingAndGlyphs">148.88 MiB</text>
+<text x="270.9" y="542.0" fill="#cdd6f4" textLength="92.7" lengthAdjust="spacingAndGlyphs">to download</text>
+<text x="372.1" y="542.0" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="388.9" y="542.0" fill="#cdd6f4" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">+1.49 MiB</text>
+<text x="473.2" y="542.0" fill="#cdd6f4" textLength="33.7" lengthAdjust="spacingAndGlyphs">disk</text>
+<text x="18.0" y="580.0" fill="#cdd6f4" class="b" textLength="202.3" lengthAdjust="spacingAndGlyphs">Do you want to continue?</text>
+<text x="228.8" y="580.0" fill="#cdd6f4" class="d" textLength="42.1" lengthAdjust="spacingAndGlyphs">[Y/n]</text>
+<text x="279.3" y="580.0" fill="#cdd6f4" textLength="8.4" lengthAdjust="spacingAndGlyphs">y</text>
+<text x="18.0" y="618.0" fill="#89b4fa" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">::</text>
+<text x="43.3" y="618.0" fill="#cdd6f4" textLength="404.6" lengthAdjust="spacingAndGlyphs">Downloading 9 packages (148.88 MiB, 5 at a time)</text>
+<text x="110.7" y="637.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="637.0" fill="#cdd6f4" textLength="126.4" lengthAdjust="spacingAndGlyphs">kirigami-addons</text>
+<text x="262.5" y="637.0" fill="#cdd6f4" class="d" textLength="67.4" lengthAdjust="spacingAndGlyphs">2.68 MiB</text>
+<text x="110.7" y="656.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="656.0" fill="#cdd6f4" textLength="59.0" lengthAdjust="spacingAndGlyphs">ntfs-3g</text>
+<text x="195.0" y="656.0" fill="#cdd6f4" class="d" textLength="75.9" lengthAdjust="spacingAndGlyphs">64.67 KiB</text>
+<text x="110.7" y="675.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="675.0" fill="#cdd6f4" textLength="92.7" lengthAdjust="spacingAndGlyphs">python-idna</text>
+<text x="228.8" y="675.0" fill="#cdd6f4" class="d" textLength="75.9" lengthAdjust="spacingAndGlyphs">93.54 KiB</text>
+<text x="110.7" y="694.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="694.0" fill="#cdd6f4" textLength="101.2" lengthAdjust="spacingAndGlyphs">virt-manager</text>
+<text x="237.2" y="694.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">656.30 KiB</text>
+<text x="110.7" y="713.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="713.0" fill="#cdd6f4" textLength="193.9" lengthAdjust="spacingAndGlyphs">zsh-theme-powerlevel10k</text>
+<text x="329.9" y="713.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">851.64 KiB</text>
+<text x="110.7" y="732.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="732.0" fill="#cdd6f4" textLength="109.6" lengthAdjust="spacingAndGlyphs">cachyos-hello</text>
+<text x="245.6" y="732.0" fill="#cdd6f4" class="d" textLength="67.4" lengthAdjust="spacingAndGlyphs">4.05 MiB</text>
+<text x="110.7" y="751.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="751.0" fill="#cdd6f4" textLength="50.6" lengthAdjust="spacingAndGlyphs">neovim</text>
+<text x="186.6" y="751.0" fill="#cdd6f4" class="d" textLength="67.4" lengthAdjust="spacingAndGlyphs">7.26 MiB</text>
+<text x="110.7" y="770.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="770.0" fill="#cdd6f4" textLength="59.0" lengthAdjust="spacingAndGlyphs">libvirt</text>
+<text x="195.0" y="770.0" fill="#cdd6f4" class="d" textLength="67.4" lengthAdjust="spacingAndGlyphs">9.96 MiB</text>
+<text x="110.7" y="789.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="127.6" y="789.0" fill="#cdd6f4" textLength="25.3" lengthAdjust="spacingAndGlyphs">cef</text>
+<text x="161.3" y="789.0" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">123.31 MiB</text>
+<text x="18.0" y="808.0" fill="#8ab43c" textLength="868.3" lengthAdjust="spacingAndGlyphs">╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="18.0" y="827.0" fill="#8ab43c" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34.9" y="827.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="51.7" y="827.0" fill="#87afd7" class="b" textLength="92.7" lengthAdjust="spacingAndGlyphs">Downloading</text>
+<text x="161.3" y="827.0" fill="#cdd6f4" textLength="101.2" lengthAdjust="spacingAndGlyphs">9/9 packages</text>
+<text x="338.3" y="827.0" fill="#00afaf" textLength="252.9" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
+<text x="599.7" y="827.0" fill="#87afd7" textLength="50.6" lengthAdjust="spacingAndGlyphs">100.0%</text>
+<text x="658.7" y="827.0" fill="#cdd6f4" textLength="210.8" lengthAdjust="spacingAndGlyphs">•   8.42 MiB/s • 00:00:00</text>
+<text x="877.9" y="827.0" fill="#8ab43c" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="846.0" fill="#8ab43c" textLength="868.3" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="43.3" y="865.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="865.0" fill="#cdd6f4" textLength="109.6" lengthAdjust="spacingAndGlyphs">cachyos-hello</text>
+<text x="43.3" y="884.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="884.0" fill="#cdd6f4" textLength="25.3" lengthAdjust="spacingAndGlyphs">cef</text>
+<text x="43.3" y="903.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="903.0" fill="#cdd6f4" textLength="126.4" lengthAdjust="spacingAndGlyphs">kirigami-addons</text>
+<text x="43.3" y="922.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="922.0" fill="#cdd6f4" textLength="59.0" lengthAdjust="spacingAndGlyphs">libvirt</text>
+<text x="43.3" y="941.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="941.0" fill="#cdd6f4" textLength="50.6" lengthAdjust="spacingAndGlyphs">neovim</text>
+<text x="43.3" y="960.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="960.0" fill="#cdd6f4" textLength="59.0" lengthAdjust="spacingAndGlyphs">ntfs-3g</text>
+<text x="43.3" y="979.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="979.0" fill="#cdd6f4" textLength="92.7" lengthAdjust="spacingAndGlyphs">python-idna</text>
+<text x="43.3" y="998.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="998.0" fill="#cdd6f4" textLength="101.2" lengthAdjust="spacingAndGlyphs">virt-manager</text>
+<text x="43.3" y="1017.0" fill="#94e2d5" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">upgrading</text>
+<text x="127.6" y="1017.0" fill="#cdd6f4" textLength="193.9" lengthAdjust="spacingAndGlyphs">zsh-theme-powerlevel10k</text>
+<text x="85.4" y="1036.0" fill="#cdd6f4" class="d" textLength="33.7" lengthAdjust="spacingAndGlyphs">hook</text>
+<text x="127.6" y="1036.0" fill="#cdd6f4" class="d" textLength="252.9" lengthAdjust="spacingAndGlyphs">Arming ConditionNeedsUpdate...</text>
+<text x="85.4" y="1055.0" fill="#cdd6f4" class="d" textLength="33.7" lengthAdjust="spacingAndGlyphs">hook</text>
+<text x="127.6" y="1055.0" fill="#cdd6f4" class="d" textLength="370.9" lengthAdjust="spacingAndGlyphs">Updating the desktop file MIME type cache...</text>
+<text x="85.4" y="1074.0" fill="#cdd6f4" class="d" textLength="33.7" lengthAdjust="spacingAndGlyphs">hook</text>
+<text x="127.6" y="1074.0" fill="#cdd6f4" class="d" textLength="244.5" lengthAdjust="spacingAndGlyphs">Updating icon theme caches...</text>
+<text x="18.0" y="1093.0" fill="#8ab43c" textLength="868.3" lengthAdjust="spacingAndGlyphs">╭─────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="18.0" y="1112.0" fill="#8ab43c" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="34.9" y="1112.0" fill="#a6e3a1" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
+<text x="51.7" y="1112.0" fill="#87afd7" class="b" textLength="84.3" lengthAdjust="spacingAndGlyphs">Installing</text>
+<text x="161.3" y="1112.0" fill="#cdd6f4" textLength="84.3" lengthAdjust="spacingAndGlyphs">9 packages</text>
+<text x="338.3" y="1112.0" fill="#00afaf" textLength="328.8" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
+<text x="675.5" y="1112.0" fill="#87afd7" textLength="50.6" lengthAdjust="spacingAndGlyphs">100.0%</text>
+<text x="734.5" y="1112.0" fill="#cdd6f4" textLength="134.9" lengthAdjust="spacingAndGlyphs">• 00:00:00 • 9/9</text>
+<text x="877.9" y="1112.0" fill="#8ab43c" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18.0" y="1131.0" fill="#8ab43c" textLength="868.3" lengthAdjust="spacingAndGlyphs">╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="18.0" y="1150.0" fill="#cdd6f4" class="d" textLength="210.8" lengthAdjust="spacingAndGlyphs">Saved as history entry #1</text>
+<text x="18.0" y="1188.0" fill="#a6e3a1" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">✔</text>
+<text x="34.9" y="1188.0" fill="#cdd6f4" class="b" textLength="109.6" lengthAdjust="spacingAndGlyphs">Done in 18.4s</text>
+<text x="152.9" y="1188.0" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="169.7" y="1188.0" fill="#cdd6f4" textLength="84.3" lengthAdjust="spacingAndGlyphs">9 upgraded</text>
+<text x="262.5" y="1188.0" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="279.3" y="1188.0" fill="#cdd6f4" textLength="84.3" lengthAdjust="spacingAndGlyphs">downloaded</text>
+<text x="372.1" y="1188.0" fill="#cdd6f4" class="b" textLength="84.3" lengthAdjust="spacingAndGlyphs">148.88 MiB</text>
+<text x="464.8" y="1188.0" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="481.6" y="1188.0" fill="#cdd6f4" textLength="33.7" lengthAdjust="spacingAndGlyphs">disk</text>
+<text x="523.8" y="1188.0" fill="#cdd6f4" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">+1.49 MiB</text>
+</svg>

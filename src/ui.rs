@@ -1,0 +1,477 @@
+//! Tables, prompts, spinners and the final summary.
+use crate::pacman::Notice;
+use crate::plan::{Action, Change, Step};
+use crate::theme::{Paint, Theme, theme};
+use comfy_table::presets::NOTHING;
+use comfy_table::{Attribute, Cell, ContentArrangement, Table};
+use console::style;
+use indicatif::{BinaryBytes, ProgressBar, ProgressStyle};
+use std::io::{self, BufRead, Write};
+use std::time::Duration;
+
+pub fn bytes(n: u64) -> String {
+    BinaryBytes(n).to_string()
+}
+
+pub fn signed_bytes(n: i64) -> String {
+    let sign = if n < 0 { "-" } else { "+" };
+    format!("{sign}{}", bytes(n.unsigned_abs()))
+}
+
+/// What the right side of a framed bar shows.
+pub enum Frame {
+    /// `100.0% • 00:00:03 • 13/13`
+    Count,
+    /// `100.0% • 12.3 MiB/s • 00:00:04` (bytes; speed and time left)
+    Bytes,
+}
+
+/// A Nala-style progress bar: a full-width colored box around
+/// `✓ Prefix  message  ━━━━━━━━━━  100.0% • ...`.
+/// It stays on screen when finished; the spinner turns into ✓.
+pub fn framed_bar(len: u64, kind: Frame) -> ProgressBar {
+    let th = theme();
+    let cols = console::Term::stderr().size().1 as usize;
+    let w = cols.clamp(60, 500) - 1;
+    let side = th.frame.paint("│", false);
+    let top = th.frame.paint(&format!("╭{}╮", "─".repeat(w - 2)), false);
+    let bottom = th.frame.paint(&format!("╰{}╯", "─".repeat(w - 2)), false);
+    let (pct, bar, empty) = (th.percent.dotted(), th.bar.dotted(), th.bar_empty.dotted());
+
+    let digits = len.max(1).to_string().len();
+    let full = match kind {
+        Frame::Count => (
+            format!("{{pct:>6.{pct}}} • {{elapsed_precise}} • {{pos:>{digits}}}/{{len:<{digits}}}"),
+            6 + 3 + 8 + 3 + 2 * digits + 1,
+        ),
+        Frame::Bytes => (
+            format!("{{pct:>6.{pct}}} • {{binary_bytes_per_sec:>12}} • {{eta_precise}}"),
+            6 + 3 + 12 + 3 + 8,
+        ),
+    };
+    let short = (format!("{{pct:>6.{pct}}}"), 6);
+    // "│ " + spinner + " " + prefix(12) + " " + [msg + " "] + BAR + " " + tail + " │"
+    let base = |tail_len: usize| 2 + 1 + 1 + 12 + 1 + 1 + tail_len + 2;
+    const MIN_BAR: usize = 8;
+    // Narrow terminals: shrink the message first, then drop time/count.
+    let (tail, tail_len) = if w >= base(full.1) + MIN_BAR {
+        full
+    } else {
+        short
+    };
+    let room = w.saturating_sub(base(tail_len));
+    let msg_w = room.saturating_sub(MIN_BAR + 1).min(20);
+    let msg = if msg_w > 0 {
+        format!("{{msg:{msg_w}!}} ")
+    } else {
+        String::new()
+    };
+    let bar_w = room
+        .saturating_sub(if msg_w > 0 { msg_w + 1 } else { 0 })
+        .max(3);
+    let template = format!(
+        "{top}\n{side} {{spinner:.green}} {{prefix:<12.bold.{pct}}} {msg}{{bar:{bar_w}.{bar}/{empty}}} {tail} {side}\n{bottom}"
+    );
+    let style = ProgressStyle::with_template(&template)
+        .unwrap_or_else(|_| ProgressStyle::default_bar())
+        .with_key(
+            "pct",
+            |s: &indicatif::ProgressState, w: &mut dyn std::fmt::Write| {
+                let _ = write!(w, "{:.1}%", s.fraction() * 100.0);
+            },
+        )
+        .progress_chars("━━─")
+        .tick_strings(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏", "✓"]);
+    let pb = ProgressBar::new(len);
+    pb.set_style(style);
+    pb
+}
+
+pub fn spinner(msg: &str) -> ProgressBar {
+    let pb = ProgressBar::new_spinner();
+    pb.set_style(ProgressStyle::with_template("{spinner:.cyan} {msg}").unwrap());
+    pb.set_message(msg.to_string());
+    pb.enable_steady_tick(Duration::from_millis(80));
+    pb
+}
+
+/// A borderless table: just aligned columns, header dimmed.
+pub fn new_table(headers: &[&str]) -> Table {
+    let mut t = plain_table();
+    t.set_header(
+        headers
+            .iter()
+            .map(|h| Cell::new(h).add_attribute(Attribute::Dim)),
+    );
+    t
+}
+
+fn plain_table() -> Table {
+    let mut t = Table::new();
+    t.load_preset(NOTHING)
+        .set_content_arrangement(ContentArrangement::Disabled);
+    t
+}
+
+struct Section {
+    action: Action,
+    title: &'static str,
+    paint: fn(&Theme) -> Paint,
+}
+
+const SECTIONS: [Section; 5] = [
+    Section {
+        action: Action::Install,
+        title: "Installing",
+        paint: |t| t.installing,
+    },
+    Section {
+        action: Action::Upgrade,
+        title: "Upgrading",
+        paint: |t| t.upgrading,
+    },
+    Section {
+        action: Action::Downgrade,
+        title: "Downgrading",
+        paint: |t| t.downgrading,
+    },
+    Section {
+        action: Action::Reinstall,
+        title: "Reinstalling",
+        paint: |t| t.reinstalling,
+    },
+    Section {
+        action: Action::Remove,
+        title: "Removing",
+        paint: |t| t.removing,
+    },
+];
+
+/// Columns shared by every section, so they all line up:
+/// name | old version | arrow | new version | repo | size
+const COLS: usize = 6;
+const SIZE_COL: usize = 5;
+
+#[derive(Clone, Default)]
+struct Field {
+    text: String,
+    paint: Option<Paint>,
+    bold: bool,
+}
+
+fn field(text: impl Into<String>, paint: Paint) -> Field {
+    Field {
+        text: text.into(),
+        paint: Some(paint),
+        bold: false,
+    }
+}
+
+fn blank() -> Field {
+    Field::default()
+}
+
+type Row = [Field; COLS];
+
+struct Block {
+    title: String,
+    rows: Vec<Row>,
+}
+
+fn name_field(name: &str) -> Field {
+    Field {
+        bold: true,
+        ..field(name, theme().name)
+    }
+}
+
+fn change_row(c: &Change) -> Row {
+    let th = theme();
+    let old = || field(c.old_version.clone().unwrap_or_default(), th.old_version);
+    let new = || field(c.new_version.clone().unwrap_or_default(), th.new_version);
+    let repo = || field(&c.repo, th.repo);
+    let size = |n: u64| field(bytes(n), th.size);
+    match c.action {
+        Action::Upgrade | Action::Downgrade => [
+            name_field(&c.name),
+            old(),
+            field("→", th.arrow),
+            new(),
+            repo(),
+            size(c.dl_size),
+        ],
+        Action::Install => [
+            name_field(&c.name),
+            blank(),
+            blank(),
+            new(),
+            repo(),
+            size(c.dl_size),
+        ],
+        // Name and repo in the reinstall colors, version in the new-version column, no size.
+        Action::Reinstall => [
+            Field {
+                bold: true,
+                ..field(&c.name, th.reinstall_name)
+            },
+            blank(),
+            blank(),
+            new(),
+            field(&c.repo, th.reinstall_repo),
+            blank(),
+        ],
+        Action::Remove => [
+            name_field(&c.name),
+            old(),
+            blank(),
+            blank(),
+            blank(),
+            size(c.isize_old),
+        ],
+    }
+}
+
+/// `:: Upgrading`, pacman-style. Counts live in the Total line.
+fn header(paint: Paint, title: &str, note: &str) -> String {
+    let mut h = format!("{} {}", style("::").blue().bold(), paint.paint(title, true));
+    if !note.is_empty() {
+        h.push_str(&format!(" {}", style(note).dim()));
+    }
+    h
+}
+
+/// Every section of the plan (changes, then what pacman left alone) as one
+/// aligned grid. Other pacman warnings are printed after it.
+pub fn print_plan(steps: &[Step], notices: &[Notice]) {
+    let th = theme();
+    let all: Vec<&Change> = steps.iter().flat_map(|s| &s.changes).collect();
+    let mut blocks: Vec<Block> = Vec::new();
+
+    for sec in &SECTIONS {
+        let mut items: Vec<&&Change> = all.iter().filter(|c| c.action == sec.action).collect();
+        if items.is_empty() {
+            continue;
+        }
+        items.sort_by(|a, b| a.name.cmp(&b.name));
+        blocks.push(Block {
+            title: header((sec.paint)(th), sec.title, ""),
+            rows: items.iter().map(|c| change_row(c)).collect(),
+        });
+    }
+
+    let (mut kept, mut skipped, mut held, mut others) = (vec![], vec![], vec![], vec![]);
+    for n in notices {
+        match n {
+            // repo version  <  installed version
+            Notice::Newer {
+                name,
+                local,
+                repo,
+                repo_version,
+            } => kept.push([
+                name_field(name),
+                field(repo_version, th.old_version),
+                field("<", th.arrow),
+                field(local, th.new_version),
+                field(repo, th.repo),
+                blank(),
+            ]),
+            Notice::UpToDate {
+                name,
+                version,
+                skipped: true,
+            } => skipped.push([
+                name_field(name),
+                blank(),
+                blank(),
+                field(version, th.new_version),
+                blank(),
+                blank(),
+            ]),
+            Notice::Ignored { name, old, new } => held.push([
+                name_field(name),
+                field(old, th.old_version),
+                field("→", th.arrow),
+                field(new, th.new_version),
+                field("IgnorePkg", th.arrow),
+                blank(),
+            ]),
+            Notice::UpToDate { .. } => {}
+            Notice::Other(w) => others.push(w),
+        }
+    }
+    for (rows, paint, title, note) in [
+        (
+            kept,
+            th.newer,
+            "Warning",
+            "(repo version < installed version · not upgraded, -Suu would downgrade)",
+        ),
+        (
+            skipped,
+            th.skipped,
+            "Skipped",
+            "(already up to date, --needed)",
+        ),
+        (held, th.held, "Held back", "(ignored in pacman.conf)"),
+    ] {
+        if !rows.is_empty() {
+            blocks.push(Block {
+                title: header(paint, title, note),
+                rows,
+            });
+        }
+    }
+
+    // One width per column across all sections.
+    let mut widths = [0usize; COLS];
+    for row in blocks.iter().flat_map(|b| &b.rows) {
+        for (w, f) in widths.iter_mut().zip(row) {
+            *w = (*w).max(console::measure_text_width(&f.text));
+        }
+    }
+    for b in &blocks {
+        println!("\n{}", b.title);
+        for row in &b.rows {
+            let mut line = String::new();
+            for (i, f) in row.iter().enumerate() {
+                if widths[i] == 0 {
+                    continue;
+                }
+                let pad = " ".repeat(widths[i] - console::measure_text_width(&f.text));
+                let text = match f.paint {
+                    Some(p) => p.paint(&f.text, f.bold),
+                    None => f.text.clone(),
+                };
+                line.push_str("  ");
+                if i == SIZE_COL {
+                    line.push_str(&pad);
+                    line.push_str(&text);
+                } else {
+                    line.push_str(&text);
+                    line.push_str(&pad);
+                }
+            }
+            println!(" {}", line.trim_start().trim_end());
+        }
+    }
+
+    if !others.is_empty() {
+        println!();
+        for w in others {
+            warn(w);
+        }
+    }
+}
+
+pub fn print_total(steps: &[Step]) {
+    let all: Vec<&Change> = steps.iter().flat_map(|s| &s.changes).collect();
+    // One summary line.
+    let mut parts = Vec::new();
+    for (a, word) in [
+        (Action::Install, "install"),
+        (Action::Upgrade, "upgrade"),
+        (Action::Downgrade, "downgrade"),
+        (Action::Reinstall, "reinstall"),
+        (Action::Remove, "remove"),
+    ] {
+        let n = all.iter().filter(|c| c.action == a).count();
+        if n > 0 {
+            parts.push(format!("{} {word}", style(n).bold()));
+        }
+    }
+    let download: u64 = all
+        .iter()
+        .filter(|c| c.needs_download())
+        .map(|c| c.dl_size)
+        .sum();
+    let cached = all.iter().filter(|c| c.url.is_some() && c.cached).count();
+    let mut dl = format!("{} to download", style(bytes(download)).bold());
+    if cached > 0 {
+        dl.push_str(&format!(" {}", style(format!("({cached} cached)")).dim()));
+    }
+    let dot = style("·").dim();
+    let mut line = format!("\n{}  {}", style("Total").bold(), parts.join(", "));
+    if download > 0 || cached > 0 {
+        line.push_str(&format!(" {dot} {dl}"));
+    }
+    line.push_str(&format!(
+        " {dot} {} disk",
+        style(signed_bytes(disk_delta(steps))).bold()
+    ));
+    println!("{line}");
+}
+
+pub fn disk_delta(steps: &[Step]) -> i64 {
+    steps
+        .iter()
+        .flat_map(|s| &s.changes)
+        .map(|c| match c.action {
+            Action::Remove => -(c.isize_old as i64),
+            _ => c.isize_new as i64 - c.isize_old as i64,
+        })
+        .sum()
+}
+
+pub fn confirm(question: &str) -> io::Result<bool> {
+    print!("\n{} {} ", style(question).bold(), style("[Y/n]").dim());
+    io::stdout().flush()?;
+    let mut line = String::new();
+    io::stdin().lock().read_line(&mut line)?;
+    let a = line.trim().to_lowercase();
+    Ok(a.is_empty() || a == "y" || a == "yes")
+}
+
+pub fn print_summary(elapsed: Duration, downloaded: u64, steps: &[Step]) {
+    let count = |a: Action| {
+        steps
+            .iter()
+            .flat_map(|s| &s.changes)
+            .filter(|c| c.action == a)
+            .count()
+    };
+    let mut parts = Vec::new();
+    for (a, word) in [
+        (Action::Install, "installed"),
+        (Action::Upgrade, "upgraded"),
+        (Action::Downgrade, "downgraded"),
+        (Action::Reinstall, "reinstalled"),
+        (Action::Remove, "removed"),
+    ] {
+        let n = count(a);
+        if n > 0 {
+            parts.push(format!("{n} {word}"));
+        }
+    }
+    let dot = style("·").dim();
+    println!(
+        "\n{} {} {dot} {} {dot} downloaded {} {dot} disk {}",
+        style("✔").green().bold(),
+        style(format!("Done in {:.1}s", elapsed.as_secs_f64())).bold(),
+        parts.join(", "),
+        style(bytes(downloaded)).bold(),
+        style(signed_bytes(disk_delta(steps))).bold(),
+    );
+}
+
+/// Print above a progress bar, or plainly when the bar is hidden
+/// (not a terminal): a hidden bar would swallow the line.
+pub fn line(pb: &ProgressBar, text: impl AsRef<str>) {
+    if pb.is_hidden() {
+        println!("{}", text.as_ref());
+    } else {
+        pb.println(text);
+    }
+}
+
+pub fn mline(mp: &indicatif::MultiProgress, text: impl AsRef<str>) {
+    if mp.is_hidden() {
+        println!("{}", text.as_ref());
+    } else {
+        let _ = mp.println(text);
+    }
+}
+
+pub fn warn(msg: impl std::fmt::Display) {
+    eprintln!("{} {msg}", style("warning:").yellow().bold());
+}
