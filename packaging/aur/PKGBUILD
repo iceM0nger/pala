@@ -1,0 +1,44 @@
+# Maintainer: iceM0nger <https://github.com/iceM0nger>
+pkgname=pala-pacman
+_name=pala
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
+arch=('x86_64')
+url="https://github.com/iceM0nger/pala"
+license=('MIT')
+depends=('pacman' 'sudo' 'coreutils' 'gcc-libs' 'glibc')
+makedepends=('cargo')
+conflicts=('pala-bin')
+backup=('etc/pala.conf')
+options=('!lto' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('57bf6aa753a41d9ae6dc1a253a66e0575c9e5aca4cf8cd0174e409272fbbfd00')
+
+prepare() {
+  cd "$_name-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_name-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$_name-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$_name-$pkgver"
+  install -Dm755 target/release/pala "$pkgdir/usr/bin/pala"
+  install -Dm644 pala.conf           "$pkgdir/etc/pala.conf"
+  install -Dm644 README.md           "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 CHANGELOG.md        "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
+  install -Dm644 LICENSE             "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -dm755 "$pkgdir/var/lib/pala"
+}
