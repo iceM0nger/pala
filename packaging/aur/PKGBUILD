@@ -1,7 +1,7 @@
 # Maintainer: iceM0nger <https://github.com/iceM0nger>
 pkgname=pala-pacman
 _name=pala
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
 arch=('x86_64')
@@ -13,7 +13,7 @@ conflicts=('pala-bin')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('57bf6aa753a41d9ae6dc1a253a66e0575c9e5aca4cf8cd0174e409272fbbfd00')
+sha256sums=('79d5a1b48f6aa9a0931644556384b060d4a8db2ded344c059db611a8be6fcbca')
 
 prepare() {
   cd "$_name-$pkgver"
@@ -37,6 +37,8 @@ package() {
   cd "$_name-$pkgver"
   install -Dm755 target/release/pala "$pkgdir/usr/bin/pala"
   install -Dm644 pala.conf           "$pkgdir/etc/pala.conf"
+  install -Dm644 packaging/hooks/pala-pre.hook  "$pkgdir/usr/share/libalpm/hooks/pala-pre.hook"
+  install -Dm644 packaging/hooks/pala-post.hook "$pkgdir/usr/share/libalpm/hooks/pala-post.hook"
   install -Dm644 README.md           "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 CHANGELOG.md        "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
   install -Dm644 LICENSE             "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
