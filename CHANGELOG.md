@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
 ### Fixed
 
 - pacman's questions during a transaction (package conflicts such as
@@ -57,6 +59,7 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/iceM0nger/pala/releases/tag/v0.2.1
 [0.2.0]: https://github.com/iceM0nger/pala/releases/tag/v0.2.0
 [0.1.0]: https://github.com/iceM0nger/pala/releases/tag/v0.1.0
