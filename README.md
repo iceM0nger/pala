@@ -29,6 +29,12 @@ Built for Arch Linux and CachyOS.
 - **Nothing hidden**: packages pacman leaves alone get their own sections:
   *Warning* (installed version newer than the repo), *Held back*
   (`IgnorePkg`/`IgnoreGroup`) and *Skipped* (`--needed`).
+- **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
+  repos, then the **AUR** through paru or yay, all in one table.
+- **After the upgrade**: `.pacnew`/`.pacsave` files to merge, services still
+  running old code, and a reboot notice when the running kernel was replaced.
+- **Update notifier**: hourly checks with a notification that stays until you
+  close it, reminders while updates wait, and a line in every new terminal.
 - **Live repo sync**: every repo listed as ✓ up to date or ↓ updated.
 - **Parallel downloads** into pacman's cache, following `ParallelDownloads`,
   with fallback to every mirror of the repo.
@@ -86,6 +92,9 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala history` | list past transactions |
 | `pala history info 3` | what transaction 3 changed |
 | `pala history undo 3` | reverse transaction 3 |
+| `pala check` | look for repo, AUR and news updates, install nothing |
+| `pala notifier enable` | check every hour and notify (as your user, no sudo) |
+| `pala notice` | one-line reminder for your shell (see below) |
 | `pala hook` | are the history hooks installed? |
 | `sudo pala hook install` / `uninstall` | add / remove the hooks by hand |
 
@@ -95,6 +104,28 @@ Add `--dry-run` to any transaction to see the plan without changing anything.
 Prefer words? `pala install`, `pala remove`, `pala upgrade` work too.
 
 pala re-runs itself with `sudo` when a command needs root.
+
+## Update notifier
+
+```bash
+pala notifier enable
+```
+
+A systemd user timer runs `pala check --notify` every hour. When updates wait you
+get a notification that stays on screen until you close it, and it comes back
+every `remind_hours` (default 3) while they still wait, or at once when new
+ones arrive. For a reminder in every new terminal, add to `~/.zshrc`:
+
+```bash
+command -v pala >/dev/null && pala notice
+```
+
+```
+:: 4 updates waiting (1 AUR) · 1 Arch News · run pala -Syu
+```
+
+Repo checks use `checkupdates` (pacman-contrib), so the system databases are
+never touched. `pala notifier disable` turns it off.
 
 ## Configuration
 
@@ -116,6 +147,14 @@ frame       = #8ab43c
 
 A color is a name (`red`, `dark_green`, `purple` …), `#rrggbb`, a palette
 number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
+
+```ini
+[options]
+aur_helper    = auto   # auto, paru, yay or none
+news          = yes    # Arch News before -Syu
+after_upgrade = yes    # .pacnew, services, reboot
+remind_hours  = 3      # notifier reminders
+```
 
 ## How it works
 

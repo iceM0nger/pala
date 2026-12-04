@@ -9,6 +9,10 @@ url="https://github.com/iceM0nger/pala"
 license=('MIT')
 depends=('pacman' 'sudo' 'coreutils' 'gcc-libs' 'glibc')
 makedepends=('cargo')
+optdepends=('pacman-contrib: repo update checks (checkupdates) and pacdiff'
+            'libnotify: desktop notifications (notify-send)'
+            'paru: AUR updates in pala -Syu'
+            'yay: AUR updates in pala -Syu')
 conflicts=('pala-bin')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')

@@ -6,6 +6,25 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+Everything arch-update did, in pala's look.
+
+### Added
+
+- AUR updates in `pala -Syu` through paru or yay (`aur_helper` option), shown
+  in the same table with repository `aur` and built as your user after the
+  repo upgrade. Their installs are recorded by the hooks (`via pala › paru`).
+- Arch News: items not seen yet are shown before `-Syu` (`news` option).
+- After an upgrade: `.pacnew`/`.pacsave` files to merge, services still
+  running replaced code, and a reboot notice when the running kernel was
+  replaced (`after_upgrade` option).
+- Update notifier: `pala check [--notify]`, `pala notifier enable|disable`
+  (systemd user timer, hourly), critical notifications that stay until closed
+  and come back every `remind_hours`, and `pala notice` for a reminder line
+  in every new terminal.
+- `[options]` section in `pala.conf`.
+
 ## [0.2.2] - 2026-12-04
 
 ### Fixed
@@ -73,7 +92,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/iceM0nger/pala/releases/tag/v0.3.0
 [0.2.2]: https://github.com/iceM0nger/pala/releases/tag/v0.2.2
 [0.2.1]: https://github.com/iceM0nger/pala/releases/tag/v0.2.1
 [0.2.0]: https://github.com/iceM0nger/pala/releases/tag/v0.2.0

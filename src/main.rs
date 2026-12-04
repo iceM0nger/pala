@@ -1,11 +1,16 @@
+mod after;
+mod aur;
 mod compat;
 mod conf;
 mod download;
 mod exec;
 mod history;
 mod hook;
+mod news;
+mod notify;
 mod pacman;
 mod plan;
+mod settings;
 mod theme;
 mod ui;
 mod vercmp;
@@ -77,11 +82,34 @@ enum Cmd {
         #[command(subcommand)]
         action: Option<HistCmd>,
     },
+    /// Look for updates (repo, AUR, Arch News) without installing anything
+    Check {
+        /// Send a desktop notification when updates wait
+        #[arg(long)]
+        notify: bool,
+    },
+    /// One line for your shell: updates found by the last check
+    Notice,
+    /// Hourly update checks with notifications (systemd user timer)
+    Notifier {
+        #[command(subcommand)]
+        action: Option<NotifierCmd>,
+    },
     /// Record transactions from pacman, paru, yay, arch-update ... (pacman hooks)
     Hook {
         #[command(subcommand)]
         action: Option<HookCmd>,
     },
+}
+
+#[derive(Subcommand)]
+enum NotifierCmd {
+    /// Show the timer and the last check (default)
+    Status,
+    /// Check every hour and notify
+    Enable,
+    /// Stop checking
+    Disable,
 }
 
 #[derive(Subcommand)]
@@ -193,6 +221,13 @@ fn run() -> Result<()> {
                 transaction(&label, specs, opts)
             }
         },
+        Cmd::Check { notify } => notify::check(notify),
+        Cmd::Notice => notify::notice(),
+        Cmd::Notifier { action } => match action.unwrap_or(NotifierCmd::Status) {
+            NotifierCmd::Status => notify::status(),
+            NotifierCmd::Enable => notify::enable(),
+            NotifierCmd::Disable => notify::disable(),
+        },
         Cmd::Hook { action } => match action.unwrap_or(HookCmd::Status) {
             HookCmd::Status => hook::status(),
             HookCmd::Install => hook::install(),
@@ -275,8 +310,19 @@ fn refresh(level: usize, extra: &[String], assume_yes: bool) -> Result<()> {
     exec::sync_dbs(level, extra)
 }
 
+/// `-Su` and friends: a full system upgrade.
+fn is_sysupgrade(op: &[String]) -> bool {
+    op.first()
+        .is_some_and(|o| o.starts_with("-S") && !o.starts_with("--") && o.contains('u'))
+        || op.iter().any(|o| o == "--sysupgrade")
+}
+
 fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts) -> Result<()> {
     let conf = PacConf::load()?;
+    let sysupgrade = specs.iter().any(|(op, _)| is_sysupgrade(op));
+    if sysupgrade {
+        news::show_unseen(opts.dry_run);
+    }
     let sp = ui::spinner("Resolving dependencies...");
     let steps: Result<Vec<plan::Step>> = specs
         .into_iter()
@@ -285,10 +331,17 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     sp.finish_and_clear();
     let steps = steps?;
     let notices: Vec<pacman::Notice> = steps.iter().flat_map(|s| s.notices.clone()).collect();
-    let steps: Vec<plan::Step> = steps
+    let mut steps: Vec<plan::Step> = steps
         .into_iter()
         .filter(|s| !s.changes.is_empty())
         .collect();
+    // AUR last: its builds may need the new repo packages.
+    if sysupgrade && aur::helper().is_some() {
+        let sp = ui::spinner("Checking AUR updates...");
+        let aur_step = aur::plan();
+        sp.finish_and_clear();
+        steps.extend(aur_step);
+    }
     if steps.is_empty() {
         ui::print_plan(&[], &notices);
         println!("\n{} Nothing to do.", style("::").blue().bold());
@@ -311,8 +364,20 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     let downloaded = download::fetch(&all, &conf)?;
 
     let mut done: Vec<plan::Step> = Vec::new();
+    let mut aur_done: Vec<plan::Step> = Vec::new();
     let mut failure = None;
     for step in &steps {
+        // The AUR helper's own pacman runs are recorded by the hooks.
+        if aur::is_aur(step) {
+            match aur::upgrade(step, opts.assume_yes) {
+                Ok(()) => aur_done.push(step.clone()),
+                Err(e) => {
+                    failure = Some(e);
+                    break;
+                }
+            }
+            continue;
+        }
         match exec::run_step(step, opts.assume_yes) {
             Ok(real) => done.push(real),
             Err(e) => {
@@ -331,7 +396,11 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     if let Some(e) = failure {
         return Err(e);
     }
-    ui::print_summary(start.elapsed(), downloaded, &done);
+    let all_done: Vec<plan::Step> = done.into_iter().chain(aur_done).collect();
+    ui::print_summary(start.elapsed(), downloaded, &all_done);
+    if all_done.iter().any(|s| !s.is_remove()) {
+        after::report();
+    }
     Ok(())
 }
 

@@ -190,7 +190,14 @@ fn change_row(c: &Change) -> Row {
     let old = || field(c.old_version.clone().unwrap_or_default(), th.old_version);
     let new = || field(c.new_version.clone().unwrap_or_default(), th.new_version);
     let repo = || field(&c.repo, th.repo);
-    let size = |n: u64| field(bytes(n), th.size);
+    // AUR packages are built locally: no download size to show.
+    let size = |n: u64| {
+        if c.repo == "aur" {
+            blank()
+        } else {
+            field(bytes(n), th.size)
+        }
+    };
     match c.action {
         Action::Upgrade | Action::Downgrade => [
             name_field(&c.name),

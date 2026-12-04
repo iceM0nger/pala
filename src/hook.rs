@@ -27,6 +27,7 @@ const DEFAULT_HOOK_DIR: &str = "/etc/pacman.d/hooks";
 
 /// Package managers that drive pacman; shown as "via ..." in the history.
 const FRONTENDS: &[&str] = &[
+    "pala",
     "arch-update",
     "paru",
     "yay",

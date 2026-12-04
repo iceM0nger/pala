@@ -469,7 +469,7 @@ pub fn shown_in_plan(warning: &str) -> bool {
     !matches!(pacman::parse_warning(warning), pacman::Notice::Other(_))
 }
 
-fn which(bin: &str) -> bool {
+pub fn which(bin: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(bin).is_file()))
 }

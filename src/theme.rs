@@ -98,7 +98,7 @@ pub fn theme() -> &'static Theme {
     })
 }
 
-fn config_paths() -> Vec<PathBuf> {
+pub fn config_paths() -> Vec<PathBuf> {
     let mut paths = vec![PathBuf::from("/etc/pala.conf")];
     if let Some(home) = user_home() {
         paths.push(home.join(".config/pala/pala.conf"));
@@ -110,7 +110,7 @@ fn config_paths() -> Vec<PathBuf> {
 }
 
 /// Home of the person who ran pala, even when it re-ran itself through sudo.
-fn user_home() -> Option<PathBuf> {
+pub fn user_home() -> Option<PathBuf> {
     if let Ok(user) = std::env::var("SUDO_USER") {
         let passwd = std::fs::read_to_string("/etc/passwd").ok()?;
         return passwd
