@@ -24,6 +24,14 @@ fn path() -> PathBuf {
         .unwrap_or_else(|| "/var/lib/pala/history.json".into())
 }
 
+/// The folder holding the history (and the hook's snapshot).
+pub fn dir() -> PathBuf {
+    path()
+        .parent()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "/var/lib/pala".into())
+}
+
 pub fn load() -> Result<Vec<Entry>> {
     let p = path();
     if !p.exists() {

@@ -94,6 +94,7 @@ pub fn run_step(step: &Step) -> Result<()> {
         Command::new(pacman::bin())
     };
     cmd.env("LC_ALL", "C")
+        .env(crate::hook::OWN_TX, "1") // pala records this one itself
         .args(&step.op)
         .args(["--noconfirm", "--noprogressbar", "--"])
         .args(&step.targets)

@@ -6,6 +6,18 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+### Added
+
+- pacman hooks: transactions run by pacman itself, paru, yay, arch-update,
+  pamac … are saved in `pala history` too, with who started them
+  (`pacman -Syu · via arch-update › paru`). Installs, upgrades, downgrades,
+  reinstalls and removals are recorded, and `history undo` works on them.
+- `pala hook` shows the hook status; `pala hook install` / `uninstall` manage
+  them for installs without the package. The package ships them in
+  `/usr/share/libalpm/hooks`.
+
 ## [0.1.0] - 2026-12-04
 
 First release.
@@ -34,5 +46,6 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/iceM0nger/pala/releases/tag/v0.2.0
 [0.1.0]: https://github.com/iceM0nger/pala/releases/tag/v0.1.0

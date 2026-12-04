@@ -34,6 +34,8 @@ Built for Arch Linux and CachyOS.
   with fallback to every mirror of the repo.
 - **Framed progress bars** for downloads and installs, full terminal width.
 - **History and undo**: `pala history`, `pala history info <id>`, `pala history undo <id>`.
+- **Catches everything**: pacman hooks record transactions from plain pacman,
+  paru, yay, arch-update, pamac … in the same history, with who started them.
 - **Summary**: time taken, data downloaded, disk space used or freed.
 - **Lock handling**: waits while another package manager runs, offers to remove
   a stale `db.lck`.
@@ -49,7 +51,8 @@ cd pala/packaging/arch
 makepkg -si
 ```
 
-This installs `/usr/bin/pala`, the default config in `/etc/pala.conf` and the docs.
+This installs `/usr/bin/pala`, the default config in `/etc/pala.conf`, the
+pacman hooks and the docs.
 
 ### Release binary
 
@@ -59,6 +62,7 @@ Download `pala-<version>-x86_64-linux.tar.gz` from
 ```bash
 tar xf pala-*-x86_64-linux.tar.gz
 sudo install -Dm755 pala-*/pala /usr/local/bin/pala
+sudo pala hook install   # optional: record pacman/paru/arch-update runs too
 ```
 
 ### From source
@@ -82,6 +86,8 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala history` | list past transactions |
 | `pala history info 3` | what transaction 3 changed |
 | `pala history undo 3` | reverse transaction 3 |
+| `pala hook` | are the history hooks installed? |
+| `sudo pala hook install` / `uninstall` | add / remove the hooks by hand |
 
 Add `--dry-run` to any transaction to see the plan without changing anything.
 `--noconfirm` / `-y` skips the question.
@@ -118,6 +124,21 @@ number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
 3. Packages are downloaded in parallel into pacman's cache.
 4. `pacman --noconfirm` runs the transaction; pala turns its output into the progress bar.
 5. The result is saved to `/var/lib/pala/history.json`.
+
+### History from other tools
+
+Two pacman hooks run around every transaction, whoever starts it.
+`pala hook pre` saves the installed versions; `pala hook post` compares and
+saves the changes, labelled with the command and the frontend that ran it:
+
+```
+ ID  Command                                           Date and Time        Altered
+ 2   pacman -Syu --noconfirm · via arch-update › paru  2026-12-04 11:07:35  5
+ 1   pala -Syu                                         2026-12-04 09:12:03  31
+```
+
+pala's own transactions are skipped by the hooks, so nothing is recorded twice.
+AUR packages show with repository `local`.
 
 More detail in [docs/PLAN.md](docs/PLAN.md).
 

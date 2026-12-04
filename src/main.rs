@@ -3,6 +3,7 @@ mod conf;
 mod download;
 mod exec;
 mod history;
+mod hook;
 mod pacman;
 mod plan;
 mod theme;
@@ -76,6 +77,27 @@ enum Cmd {
         #[command(subcommand)]
         action: Option<HistCmd>,
     },
+    /// Record transactions from pacman, paru, yay, arch-update ... (pacman hooks)
+    Hook {
+        #[command(subcommand)]
+        action: Option<HookCmd>,
+    },
+}
+
+#[derive(Subcommand)]
+enum HookCmd {
+    /// Show where the hooks are installed (default)
+    Status,
+    /// Install the hooks into pacman's HookDir
+    Install,
+    /// Remove the hooks from pacman's HookDir
+    Uninstall,
+    /// Run by pacman before a transaction
+    #[command(hide = true)]
+    Pre,
+    /// Run by pacman after a transaction
+    #[command(hide = true)]
+    Post,
 }
 
 #[derive(Subcommand)]
@@ -117,6 +139,9 @@ fn run() -> Result<()> {
         Cmd::History {
             action: Some(HistCmd::Undo { opts, .. }),
         } => !opts.dry_run,
+        Cmd::Hook {
+            action: Some(HookCmd::Install | HookCmd::Uninstall),
+        } => true,
         _ => false,
     };
     if needs_root {
@@ -166,6 +191,23 @@ fn run() -> Result<()> {
                     return Ok(());
                 }
                 transaction(&label, specs, opts)
+            }
+        },
+        Cmd::Hook { action } => match action.unwrap_or(HookCmd::Status) {
+            HookCmd::Status => hook::status(),
+            HookCmd::Install => hook::install(),
+            HookCmd::Uninstall => hook::uninstall(),
+            // Never fail pacman's transaction: report and exit 0.
+            when @ (HookCmd::Pre | HookCmd::Post) => {
+                let r = if matches!(when, HookCmd::Pre) {
+                    hook::pre()
+                } else {
+                    hook::post()
+                };
+                if let Err(e) = r {
+                    ui::warn(format!("pala hook: {e:#}"));
+                }
+                Ok(())
             }
         },
     }

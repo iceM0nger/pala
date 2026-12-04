@@ -3,7 +3,7 @@
 # Build and install from this checkout:
 #   cd packaging/arch && makepkg -si
 pkgname=pala
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
 arch=('x86_64')
@@ -39,6 +39,8 @@ package() {
   local root; root="$(_root)"
   install -Dm755 "$srcdir/target/release/pala" "$pkgdir/usr/bin/pala"
   install -Dm644 "$root/pala.conf"    "$pkgdir/etc/pala.conf"
+  install -Dm644 "$root/packaging/hooks/pala-pre.hook"  "$pkgdir/usr/share/libalpm/hooks/pala-pre.hook"
+  install -Dm644 "$root/packaging/hooks/pala-post.hook" "$pkgdir/usr/share/libalpm/hooks/pala-post.hook"
   install -Dm644 "$root/README.md"    "$pkgdir/usr/share/doc/pala/README.md"
   install -Dm644 "$root/CHANGELOG.md" "$pkgdir/usr/share/doc/pala/CHANGELOG.md"
   install -Dm644 "$root/LICENSE"      "$pkgdir/usr/share/licenses/pala/LICENSE"
