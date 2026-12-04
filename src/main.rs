@@ -313,8 +313,8 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     let mut done: Vec<plan::Step> = Vec::new();
     let mut failure = None;
     for step in &steps {
-        match exec::run_step(step) {
-            Ok(()) => done.push(step.clone()),
+        match exec::run_step(step, opts.assume_yes) {
+            Ok(real) => done.push(real),
             Err(e) => {
                 failure = Some(e);
                 break;

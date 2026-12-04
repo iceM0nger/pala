@@ -1,10 +1,10 @@
 //! Running the real pacman transaction under a pala progress bar.
 use crate::pacman;
-use crate::plan::Step;
+use crate::plan::{Action, Change, Step};
 use anyhow::{Context, Result, bail};
 use console::style;
 use indicatif::{ProgressBar, ProgressStyle};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 
@@ -84,7 +84,86 @@ fn pump(r: impl Read + Send + 'static, tx: mpsc::Sender<String>) {
     });
 }
 
-pub fn run_step(step: &Step) -> Result<()> {
+/// Output of the transaction pacman: whole lines, and questions that wait
+/// for an answer (printed without a newline).
+enum Msg {
+    Line(String),
+    Prompt(String),
+}
+
+/// Like `pump`, but also passes on an unfinished line when it is a pacman
+/// question ("... [Y/n] ", "... [y/N] ", "Enter a number (default=1): ").
+fn pump_prompts(mut r: impl Read + Send + 'static, tx: mpsc::Sender<Msg>) {
+    std::thread::spawn(move || {
+        let mut pending: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 4096];
+        loop {
+            let n = match r.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => n,
+            };
+            pending.extend_from_slice(&buf[..n]);
+            while let Some(i) = pending.iter().position(|b| *b == b'\n') {
+                let line: Vec<u8> = pending.drain(..=i).collect();
+                let text = String::from_utf8_lossy(&line[..i])
+                    .trim_end_matches('\r')
+                    .to_string();
+                if tx.send(Msg::Line(text)).is_err() {
+                    return;
+                }
+            }
+            let text = String::from_utf8_lossy(&pending).to_string();
+            if is_prompt(&text) {
+                pending.clear();
+                if tx.send(Msg::Prompt(text)).is_err() {
+                    return;
+                }
+            }
+        }
+        if !pending.is_empty() {
+            let _ = tx.send(Msg::Line(String::from_utf8_lossy(&pending).to_string()));
+        }
+    });
+}
+
+fn is_prompt(text: &str) -> bool {
+    text.ends_with("[Y/n] ") || text.ends_with("[y/N] ") || text.ends_with("): ")
+}
+
+/// pala already asked "Do you want to continue?", so pacman's own final
+/// question is answered with yes. Anything else is a real question.
+fn is_final_question(q: &str) -> bool {
+    q.contains("Proceed with installation?")
+        || q.contains("Proceed with download?")
+        || q.contains("Do you want to remove these packages?")
+}
+
+/// Ask the user one of pacman's questions; empty answer = pacman's default.
+fn ask_user(question: &str) -> String {
+    let q = question.trim_end();
+    let q = q.strip_prefix(":: ").unwrap_or(q);
+    let (text, hint) = match q.rfind(" [") {
+        Some(i) if q.ends_with(']') => (&q[..i], &q[i + 1..]),
+        _ => (q, ""),
+    };
+    eprint!(
+        "{} {} {} ",
+        style("::").blue().bold(),
+        style(text).bold(),
+        style(hint).dim()
+    );
+    let _ = std::io::stderr().flush();
+    let mut line = String::new();
+    let _ = std::io::stdin().lock().read_line(&mut line);
+    if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        eprintln!("{}", line.trim()); // no echo from a pipe: end the line
+    }
+    line.trim().to_string()
+}
+
+/// Run one pacman transaction. Returns the step with what really happened:
+/// packages pacman removed on its own (an accepted conflict) are added.
+pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
     // stdbuf makes pacman line-buffered on a pipe, so the bar moves live.
     let mut cmd = if which("stdbuf") {
         let mut c = Command::new("stdbuf");
@@ -96,17 +175,20 @@ pub fn run_step(step: &Step) -> Result<()> {
     cmd.env("LC_ALL", "C")
         .env(crate::hook::OWN_TX, "1") // pala records this one itself
         .args(&step.op)
-        .args(["--noconfirm", "--noprogressbar", "--"])
+        .args(["--noprogressbar", "--"])
         .args(&step.targets)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .with_context(|| format!("failed to start {}", pacman::bin()))?;
+    let mut answers = child.stdin.take();
     let (tx, rx) = mpsc::channel();
-    pump(child.stdout.take().unwrap(), tx.clone());
-    pump(child.stderr.take().unwrap(), tx);
+    pump_prompts(child.stdout.take().unwrap(), tx.clone());
+    pump_prompts(child.stderr.take().unwrap(), tx);
+    let before = pacman::installed_versions().unwrap_or_default();
+    let mut done = step.clone();
 
     let total = step.changes.len() as u64;
     let pb = crate::ui::framed_bar(total, crate::ui::Frame::Count);
@@ -118,9 +200,59 @@ pub fn run_step(step: &Step) -> Result<()> {
     pb.enable_steady_tick(std::time::Duration::from_millis(120));
 
     let mut errors = Vec::new();
-    for line in rx {
+    for msg in rx {
+        let line = match msg {
+            Msg::Line(l) => l,
+            Msg::Prompt(q) => {
+                let answer = if is_final_question(&q) {
+                    "y".to_string()
+                } else if assume_yes {
+                    String::new() // pacman's default, as with --noconfirm
+                } else {
+                    pb.suspend(|| ask_user(&q))
+                };
+                if !is_final_question(&q) && assume_yes {
+                    let shown = if answer.is_empty() {
+                        "default"
+                    } else {
+                        &answer
+                    };
+                    crate::ui::line(
+                        &pb,
+                        format!(
+                            "{:>12} {} {}",
+                            "",
+                            style(q.trim_end()).dim(),
+                            style(shown).bold()
+                        ),
+                    );
+                }
+                if let Some(w) = answers.as_mut() {
+                    let _ = writeln!(w, "{answer}");
+                    let _ = w.flush();
+                }
+                continue;
+            }
+        };
         match classify(&line) {
             Event::Package { verb, name } => {
+                if pb.position() >= pb.length().unwrap_or(0) {
+                    pb.inc_length(1);
+                }
+                if verb == "removing" && !done.changes.iter().any(|c| c.name == name) {
+                    done.changes.push(Change {
+                        name: name.to_string(),
+                        action: Action::Remove,
+                        old_version: before.get(name).cloned(),
+                        new_version: None,
+                        repo: "local".into(),
+                        dl_size: 0,
+                        url: None,
+                        cached: false,
+                        isize_old: 0,
+                        isize_new: 0,
+                    });
+                }
                 pb.inc(1);
                 pb.set_message(name.to_string());
                 let v = match verb {
@@ -159,17 +291,29 @@ pub fn run_step(step: &Step) -> Result<()> {
             Event::Other(_) => {}
         }
     }
+    drop(answers);
     let status = child.wait()?;
-    pb.set_message(format!("{total} packages"));
-    pb.finish();
     if !status.success() {
+        pb.finish_and_clear();
+        let what = if step.is_remove() {
+            "Removing"
+        } else {
+            "Installing"
+        };
+        eprintln!(
+            "{} {what} {}",
+            style("✗").red().bold(),
+            style("failed").red()
+        );
         bail!(
             "pacman {} exited with {status}{}",
             step.op.join(" "),
             errors.first().map(|e| format!(": {e}")).unwrap_or_default()
         );
     }
-    Ok(())
+    pb.set_message(format!("{} packages", pb.position().max(total)));
+    pb.finish();
+    Ok(done)
 }
 
 /// What one line of `pacman -Sy --noprogressbar` means.
@@ -333,6 +477,20 @@ fn which(bin: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_pacman_questions() {
+        let conflict = ":: a-1-1 and b-2-1 are in conflict (X). Remove b? [y/N] ";
+        assert!(is_prompt(conflict));
+        assert!(!is_final_question(conflict));
+        assert!(is_prompt(":: Proceed with installation? [Y/n] "));
+        assert!(is_final_question(":: Proceed with installation? [Y/n] "));
+        assert!(is_final_question(
+            ":: Do you want to remove these packages? [Y/n] "
+        ));
+        assert!(is_prompt("Enter a number (default=1): "));
+        assert!(!is_prompt("resolving dependencies..."));
+    }
 
     #[test]
     fn plan_warnings_not_repeated() {

@@ -6,6 +6,17 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- pacman's questions during a transaction (package conflicts such as
+  `Remove nvidia-open-dkms? [y/N]`, replacements, provider choice) are asked
+  instead of answered "no" automatically, which made the transaction fail.
+  `--noconfirm` keeps pacman's defaults.
+- Packages pacman removes because of an accepted conflict are recorded in
+  history and counted in the summary.
+- A failed transaction ends with a red "✗ Installing failed" instead of a
+  finished ✓ bar.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
