@@ -1,0 +1,1 @@
+{"rustc":8291807136375932084,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[8160210889872729633,"build_script_build",false,14835888907561661779]],"local":[{"RerunIfChanged":{"output":"release/build/serde_json/b7b46d3cd7f254b4/run/stdout","paths":["build.rs"]}}],"rustflags":["-C","opt-level=3","-C","target-cpu=native"],"config":0,"compile_kind":0}

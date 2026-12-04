@@ -6,6 +6,11 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- No "no snapshot" warning when the transaction installs pala itself: the
+  pre-transaction hook did not exist yet when that transaction started.
+
 ## [0.2.1] - 2026-12-04
 
 ### Fixed

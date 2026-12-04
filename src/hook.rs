@@ -111,8 +111,15 @@ pub fn post() -> Result<()> {
         let _ = std::fs::remove_file(&p);
         return Ok(());
     }
+    let mut input = String::new();
+    let _ = std::io::stdin().read_to_string(&mut input);
+    let targets: HashSet<String> = input.split_whitespace().map(str::to_string).collect();
+
     let snap: Snapshot = match std::fs::read(&p) {
         Ok(data) => serde_json::from_slice(&data).context("corrupt pre-transaction snapshot")?,
+        // pala was just installed: pacman looked for pre-transaction hooks
+        // before pala-pre.hook existed, so there is nothing to compare with.
+        Err(_) if installs_pala(&targets) => return Ok(()),
         Err(_) => bail!("no snapshot from `pala hook pre`, nothing recorded"),
     };
     let _ = std::fs::remove_file(&p);
@@ -120,10 +127,6 @@ pub fn post() -> Result<()> {
     if snap.owner != owner {
         bail!("snapshot belongs to another transaction, nothing recorded");
     }
-
-    let mut input = String::new();
-    let _ = std::io::stdin().read_to_string(&mut input);
-    let targets: HashSet<String> = input.split_whitespace().map(str::to_string).collect();
 
     let after = pacman::installed_versions()?;
     let sync = pacman::sync_versions();
@@ -140,6 +143,13 @@ pub fn post() -> Result<()> {
         if n == 1 { "" } else { "s" }
     );
     Ok(())
+}
+
+/// The transaction installs or upgrades pala itself.
+fn installs_pala(targets: &HashSet<String>) -> bool {
+    ["pala", "pala-pacman", "pala-bin", "pala-git"]
+        .iter()
+        .any(|n| targets.contains(*n))
 }
 
 /// What changed between two `name -> version` maps.
@@ -429,6 +439,13 @@ mod tests {
         );
         assert_eq!(c[2].new_version, None);
         assert_eq!(c[0].old_version.as_deref(), Some("5.2-1"));
+    }
+
+    #[test]
+    fn knows_its_own_install() {
+        let t = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<HashSet<_>>();
+        assert!(installs_pala(&t(&["pala-pacman", "bash"])));
+        assert!(!installs_pala(&t(&["palapeli", "bash"])));
     }
 
     #[test]
