@@ -300,7 +300,7 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 field(old, th.old_version),
                 field("→", th.arrow),
                 field(new, th.new_version),
-                field("IgnorePkg", th.arrow),
+                field("ignored", th.arrow),
                 blank(),
             ]),
             Notice::UpToDate { .. } => {}
@@ -320,7 +320,12 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
             "Skipped",
             "(already up to date, --needed)",
         ),
-        (held, th.held, "Held back", "(ignored in pacman.conf)"),
+        (
+            held,
+            th.held,
+            "Held back",
+            "(IgnorePkg / IgnoreGroup / --ignore)",
+        ),
     ] {
         if !rows.is_empty() {
             blocks.push(Block {

@@ -64,13 +64,25 @@ pub fn parse_updates(text: &str) -> Vec<(String, String, String)> {
         .collect()
 }
 
+/// A real version ("1.2-1", "1:2.0-3"), not a word like "latest-commit".
+fn is_version(v: &str) -> bool {
+    let v = v.split_once(':').map_or(v, |(_, rest)| rest);
+    v.starts_with(|c: char| c.is_ascii_digit())
+}
+
 pub fn to_changes(updates: Vec<(String, String, String)>) -> Vec<Change> {
     updates
         .into_iter()
         .map(|(name, old, new)| {
-            let action = match vercmp(&new, &old) {
-                Ordering::Less => Action::Downgrade,
-                _ => Action::Upgrade,
+            // Devel packages: paru/yay report "latest-commit" instead of a
+            // version when the upstream repo has new commits.
+            let action = if !is_version(&new) {
+                Action::Upgrade
+            } else {
+                match vercmp(&new, &old) {
+                    Ordering::Less => Action::Downgrade,
+                    _ => Action::Upgrade,
+                }
             };
             Change {
                 name,
@@ -166,9 +178,11 @@ mod tests {
         let text = "freerdp-git 3.34.1.r135-1 -> 3.34.1.r261-1\n\
                     spotify 1:1.2-1 -> 1:1.2-1 [ignored]\n\
                     garbage line\n\
-                    zen-browser-bin 1.18b-1 -> 1.17b-1\n";
+                    zen-browser-bin 1.18b-1 -> 1.17b-1\n\
+                    psmoveapi-git 4.0.12.206.g256b629-1 -> latest-commit\n";
         let c = to_changes(parse_updates(text));
-        assert_eq!(c.len(), 2);
+        assert_eq!(c.len(), 3);
+        assert_eq!(c[2].action, Action::Upgrade, "latest-commit is an upgrade");
         assert_eq!(c[0].name, "freerdp-git");
         assert_eq!(c[0].action, Action::Upgrade);
         assert_eq!(c[0].repo, "aur");
