@@ -296,8 +296,12 @@ pub fn popup(title: &str, body: &str) -> Result<()> {
     }
     let action = lines.next().and_then(|l| l.ok()).unwrap_or_default();
     let _ = child.wait();
+    // stderr goes to the journal: journalctl --user -u pala-notify
     if matches!(action.trim(), "default" | "update") {
+        eprintln!("pala: notification clicked");
         open_terminal()?;
+    } else {
+        eprintln!("pala: notification closed");
     }
     Ok(())
 }
@@ -354,6 +358,19 @@ fn open_terminal() -> Result<()> {
         .filter(|v| which(&v[0]))
         .or_else(|| terminal_command(&setting, script, which))
         .context("no terminal found: set `terminal` in pala.conf [options]")?;
+    eprintln!("pala: opening {}", argv.join(" "));
+    // In a unit of its own: when this helper's unit ends, systemd stops
+    // every process in it, and would close the new terminal right away.
+    if which("systemd-run") {
+        let st = Command::new("systemd-run")
+            .args(["--user", "--collect", "--quiet", "--"])
+            .args(&argv)
+            .status();
+        if st.is_ok_and(|s| s.success()) {
+            return Ok(());
+        }
+        eprintln!("pala: systemd-run failed, starting the terminal directly");
+    }
     Command::new(&argv[0])
         .args(&argv[1..])
         .spawn()
