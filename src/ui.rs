@@ -180,6 +180,45 @@ struct Block {
     foot: Vec<String>,
 }
 
+/// Where the changed part of `new` starts, compared with `old`: at the
+/// beginning of the first version component that differs (after `.`, `-`,
+/// `:`, `~`, `+` or `_`), so 9.1.17 -> 9.1.18 marks "18", not just "8".
+pub fn diff_start(old: &str, new: &str) -> usize {
+    let first = old
+        .char_indices()
+        .zip(new.char_indices())
+        .find(|((_, a), (_, b))| a != b)
+        .map(|(_, (i, _))| i)
+        .unwrap_or_else(|| old.len().min(new.len()));
+    if first >= new.len() {
+        return new.len();
+    }
+    let seps = ['.', '-', ':', '~', '+', '_'];
+    // The change begins with a separator (1.0 -> 1.0.1): mark what follows it.
+    if new[first..].starts_with(seps) {
+        return first + 1;
+    }
+    new[..first].rfind(seps).map_or(0, |i| i + 1)
+}
+
+/// A new version with the part that changed in the `version_diff` color.
+fn version_field(old: &str, new: &str) -> Field {
+    let th = theme();
+    if old.is_empty() || old == new {
+        return field(new, th.new_version);
+    }
+    let at = diff_start(old, new);
+    Field {
+        text: format!(
+            "{}{}",
+            th.new_version.paint(&new[..at], false),
+            th.version_diff.paint(&new[at..], false)
+        ),
+        paint: None,
+        bold: false,
+    }
+}
+
 fn name_field(name: &str) -> Field {
     Field {
         bold: true,
@@ -205,7 +244,10 @@ fn change_row(c: &Change) -> Row {
             name_field(&c.name),
             old(),
             field("→", th.arrow),
-            new(),
+            version_field(
+                c.old_version.as_deref().unwrap_or(""),
+                c.new_version.as_deref().unwrap_or(""),
+            ),
             repo(),
             size(c.dl_size),
         ],
@@ -317,7 +359,7 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 name_field(name),
                 field(old, th.old_version),
                 field("→", th.arrow),
-                field(new, th.new_version),
+                version_field(old, new),
                 field("ignored", th.arrow),
                 blank(),
             ]),
@@ -330,9 +372,9 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 let old = installed.get(name).cloned().unwrap_or_default();
                 blocked.push([
                     field(name, th.removing),
-                    field(old, th.old_version),
+                    field(old.clone(), th.old_version),
                     field("→", th.arrow),
-                    field(new, th.new_version),
+                    version_field(&old, new),
                     field("held", th.arrow),
                     blank(),
                 ]);
@@ -545,4 +587,26 @@ pub fn mline(mp: &indicatif::MultiProgress, text: impl AsRef<str>) {
 
 pub fn warn(msg: impl std::fmt::Display) {
     eprintln!("{} {msg}", style("warning:").yellow().bold());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marks_changed_version_part() {
+        let mark = |o: &str, n: &str| n[diff_start(o, n)..].to_string();
+        assert_eq!(mark("9.2.3", "9.2.4"), "4");
+        assert_eq!(mark("9.1.17", "9.1.18"), "18");
+        assert_eq!(mark("3.5.9-1~deb13u1", "3.5.10-1~deb13u1"), "10-1~deb13u1");
+        assert_eq!(mark("3.18-9", "3.18-10"), "10");
+        assert_eq!(mark("0.2.0-3.1", "0.2.0-4.1"), "4.1");
+        assert_eq!(mark("1:2.0-1", "2:1.0-1"), "2:1.0-1");
+        assert_eq!(mark("1.0", "1.0"), "");
+        assert_eq!(mark("1.0", "1.0.1"), "1");
+        assert_eq!(
+            mark("3.34.1.r265.g0734c74-1", "latest-commit"),
+            "latest-commit"
+        );
+    }
 }

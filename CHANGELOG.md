@@ -27,6 +27,8 @@ Everything arch-update did, in pala's look.
   `pala -Syu` (`terminal` option, auto-detected by default). A new reminder
   replaces the previous notification instead of stacking.
 - `[options]` section in `pala.conf`.
+- The part of a new version that changed is shown in red
+  (`9.1.17 → 9.1.`**`18`**), like Nala. Color key `version_diff`.
 - Blocked upgrades: when a package's upgrade would break another one
   (`installing audit … breaks dependency 'audit=4.2.1' required by
   lib32-audit`), `-Syu` no longer aborts. The package is shown under *Blocked*

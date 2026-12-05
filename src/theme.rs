@@ -30,6 +30,8 @@ pub struct Theme {
     pub old_version: Paint,
     pub arrow: Paint,
     pub new_version: Paint,
+    /// The part of the new version that changed.
+    pub version_diff: Paint,
     pub repo: Paint,
     pub size: Paint,
     // Section titles.
@@ -61,9 +63,10 @@ impl Default for Theme {
             name: rgb(0x33, 0x55, 0xff),        // blue
             old_version: rgb(0xe5, 0xc0, 0x7b), // yellow
             arrow: Paint::Color(Color::DarkGrey),
-            new_version: rgb(0x1e, 0x8c, 0x1e), // dark green
-            repo: rgb(0xa0, 0x40, 0xf0),        // purple
-            size: rgb(0xff, 0x66, 0xd9),        // pink
+            new_version: rgb(0x1e, 0x8c, 0x1e),  // dark green
+            version_diff: rgb(0xe0, 0x4b, 0x4b), // red: what changed
+            repo: rgb(0xa0, 0x40, 0xf0),         // purple
+            size: rgb(0xff, 0x66, 0xd9),         // pink
             installing: Paint::Color(Color::Green),
             upgrading: Paint::Color(Color::Cyan),
             downgrading: Paint::Color(Color::Magenta),
@@ -157,6 +160,7 @@ impl Theme {
                 "old_version" => &mut self.old_version,
                 "arrow" => &mut self.arrow,
                 "new_version" | "version" => &mut self.new_version,
+                "version_diff" | "diff" => &mut self.version_diff,
                 "repo" | "repository" => &mut self.repo,
                 "size" => &mut self.size,
                 "installing" => &mut self.installing,
