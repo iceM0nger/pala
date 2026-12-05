@@ -26,18 +26,36 @@ pub fn run(args: &[String]) -> Result<(String, Vec<String>)> {
         .output()
         .with_context(|| format!("failed to run {}", bin()))?;
     if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        let err = err.trim().trim_start_matches("error: ");
-        if err.is_empty() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let msg = failure_message(&stderr, &stdout);
+        if msg.is_empty() {
             bail!("pacman {} exited with {}", args.join(" "), out.status);
         }
-        bail!("{err}");
+        bail!("{msg}");
     }
     let warnings = String::from_utf8_lossy(&out.stderr)
         .lines()
         .filter_map(|l| l.trim().strip_prefix("warning: ").map(str::to_string))
         .collect();
     Ok((String::from_utf8_lossy(&out.stdout).into_owned(), warnings))
+}
+
+/// pacman's error, with the reasons it prints on stdout
+/// (`:: unable to satisfy dependency 'x' required by y`).
+pub fn failure_message(stderr: &str, stdout: &str) -> String {
+    let mut lines: Vec<String> = stderr
+        .lines()
+        .map(|l| l.trim().trim_start_matches("error: ").to_string())
+        .filter(|l| !l.is_empty())
+        .collect();
+    lines.extend(
+        stdout
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix(":: "))
+            .map(|l| format!("  {l}")),
+    );
+    lines.join("\n")
 }
 
 /// A pacman warning that pala understands.
@@ -273,6 +291,18 @@ pub fn is_remote(location: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failure_includes_reasons() {
+        let msg = failure_message(
+            "error: failed to prepare transaction (could not satisfy dependencies)\n",
+            ":: unable to satisfy dependency 'libfoo.so=3-64' required by bar-git\n",
+        );
+        assert_eq!(
+            msg,
+            "failed to prepare transaction (could not satisfy dependencies)\n  unable to satisfy dependency 'libfoo.so=3-64' required by bar-git"
+        );
+    }
 
     #[test]
     fn print_lines() {
