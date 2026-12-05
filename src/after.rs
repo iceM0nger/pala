@@ -97,12 +97,74 @@ pub fn kernel_replaced() -> Option<String> {
     (any && !modules.join(&release).exists()).then_some(release)
 }
 
-pub fn report() {
+/// A `.pacnew` with the same content as the file in use brings nothing new.
+pub fn identical_pacnew(pacnew: &Path) -> bool {
+    if pacnew.extension().is_none_or(|x| x != "pacnew") {
+        return false;
+    }
+    let live = pacnew.with_extension("");
+    match (std::fs::read(pacnew), std::fs::read(&live)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// Services pala never restarts by itself: restarting them ends the desktop
+/// session or logins (display managers, dbus, logind, gettys).
+pub fn unsafe_to_restart(unit: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "sddm",
+        "gdm",
+        "lightdm",
+        "ly.",
+        "greetd",
+        "plasmalogin",
+        "display-manager",
+        "dbus",
+        "systemd-logind",
+        "getty@",
+        "serial-getty@",
+        "user@",
+    ];
+    PREFIXES.iter().any(|p| unit.starts_with(p))
+}
+
+fn is_root() -> bool {
+    // SAFETY: geteuid has no preconditions.
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// After an upgrade. `interactive`: a person is at the terminal, so pala may
+/// offer to merge config files and restart services (never with --noconfirm).
+pub fn report(interactive: bool) {
     if !crate::settings::settings().after_upgrade {
         return;
     }
+    let ask = interactive && is_root();
     let blue = || style("::").blue().bold();
-    let files = pacnew_files(Path::new("/etc"));
+
+    // Config files. Identical .pacnew files are just noise: remove them.
+    let mut files = pacnew_files(Path::new("/etc"));
+    if is_root() {
+        let (same, rest): (Vec<PathBuf>, Vec<PathBuf>) =
+            files.into_iter().partition(|f| identical_pacnew(f));
+        let removed = same
+            .iter()
+            .filter(|f| std::fs::remove_file(f).is_ok())
+            .count();
+        if removed > 0 {
+            println!(
+                "\n{} {}",
+                blue(),
+                style(format!(
+                    "Removed {removed} .pacnew file{} identical to the file in use",
+                    if removed == 1 { "" } else { "s" }
+                ))
+                .dim()
+            );
+        }
+        files = rest;
+    }
     if !files.is_empty() {
         println!(
             "\n{} {} {}",
@@ -113,13 +175,32 @@ pub fn report() {
         for f in &files {
             println!("   {}", f.display());
         }
+        let diffprog = if crate::exec::which("nvim") {
+            "nvim -d"
+        } else {
+            "vim -d"
+        };
         if crate::exec::which("pacdiff") {
-            println!(
-                "   {}",
-                style("merge them with: sudo DIFFPROG=\"nvim -d\" pacdiff").dim()
-            );
+            if ask
+                && crate::ui::confirm(&format!("Merge them now with pacdiff ({diffprog})?"))
+                    .unwrap_or(false)
+            {
+                let _ = std::process::Command::new("pacdiff")
+                    .env("DIFFPROG", diffprog)
+                    .status();
+            } else {
+                println!(
+                    "   {}",
+                    style(format!(
+                        "merge them with: sudo DIFFPROG=\"{diffprog}\" pacdiff"
+                    ))
+                    .dim()
+                );
+            }
         }
     }
+
+    // Services and other processes still running replaced code.
     let (units, others) = stale_processes(Path::new("/proc"));
     if !units.is_empty() || others > 0 {
         println!(
@@ -128,15 +209,41 @@ pub fn report() {
             style("Still running old code").bold(),
             style("(restart to use the update)").dim()
         );
-        for u in &units {
+        let (risky, safe): (Vec<&String>, Vec<&String>) =
+            units.iter().partition(|u| unsafe_to_restart(u));
+        for u in &safe {
             println!("   {u}");
         }
-        if !units.is_empty() {
-            let list: Vec<&str> = units.iter().map(String::as_str).collect();
+        for u in &risky {
             println!(
-                "   {}",
-                style(format!("sudo systemctl restart {}", list.join(" "))).dim()
+                "   {u} {}",
+                style("(ends your session: log out or reboot)").dim()
             );
+        }
+        if !safe.is_empty() {
+            let list: Vec<&str> = safe.iter().map(|s| s.as_str()).collect();
+            if ask
+                && crate::ui::confirm(&format!(
+                    "Restart {} service{} now?",
+                    list.len(),
+                    if list.len() == 1 { "" } else { "s" }
+                ))
+                .unwrap_or(false)
+            {
+                let st = std::process::Command::new("systemctl")
+                    .arg("restart")
+                    .args(&list)
+                    .status();
+                match st {
+                    Ok(s) if s.success() => println!("{} Restarted.", blue()),
+                    _ => crate::ui::warn("some services failed to restart: see systemctl --failed"),
+                }
+            } else {
+                println!(
+                    "   {}",
+                    style(format!("sudo systemctl restart {}", list.join(" "))).dim()
+                );
+            }
         }
         if others > 0 {
             println!(
@@ -162,6 +269,46 @@ pub fn report() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_identical_pacnew() {
+        let root = std::env::temp_dir().join(format!("pala-same-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.conf"), "x=1\n").unwrap();
+        std::fs::write(root.join("a.conf.pacnew"), "x=1\n").unwrap();
+        std::fs::write(root.join("b.conf"), "x=1\n").unwrap();
+        std::fs::write(root.join("b.conf.pacnew"), "x=2\n").unwrap();
+        std::fs::write(root.join("c.conf.pacsave"), "x=1\n").unwrap();
+        let same = identical_pacnew(&root.join("a.conf.pacnew"));
+        let diff = identical_pacnew(&root.join("b.conf.pacnew"));
+        let save = identical_pacnew(&root.join("c.conf.pacsave"));
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(same);
+        assert!(!diff);
+        assert!(!save);
+    }
+
+    #[test]
+    fn never_restarts_session_services() {
+        for u in [
+            "sddm.service",
+            "gdm.service",
+            "dbus-broker.service",
+            "systemd-logind.service",
+            "getty@tty1.service",
+            "user@1000.service",
+        ] {
+            assert!(unsafe_to_restart(u), "{u}");
+        }
+        for u in [
+            "NetworkManager.service",
+            "cups.service",
+            "polkit.service",
+            "udisks2.service",
+        ] {
+            assert!(!unsafe_to_restart(u), "{u}");
+        }
+    }
 
     #[test]
     fn finds_pacnew_files() {

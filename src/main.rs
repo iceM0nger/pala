@@ -433,7 +433,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     let all_done: Vec<plan::Step> = done.into_iter().chain(aur_done).collect();
     ui::print_summary(start.elapsed(), downloaded, &all_done);
     if all_done.iter().any(|s| !s.is_remove()) {
-        after::report();
+        after::report(!opts.assume_yes && std::io::IsTerminal::is_terminal(&std::io::stdin()));
     }
     Ok(())
 }

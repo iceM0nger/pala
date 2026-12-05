@@ -32,6 +32,10 @@ Everything arch-update did, in pala's look.
 - Nala-style install log: `Upgrading:  libffi (3.8.3-1.1) over (3.8.2-1.1)`,
   `Running hook: …`, a red unfinished bar part (`bar_empty`, default 160) and
   a green `✔ Finished successfully in …` at the end.
+- After an upgrade, `.pacnew` files identical to the file in use are removed,
+  and pala offers to run `pacdiff` (with `nvim -d`) and to restart the
+  services still running old code. Display managers, dbus, logind and
+  gettys are never restarted. Nothing is asked with `--noconfirm`.
 - Blocked upgrades: when a package's upgrade would break another one
   (`installing audit … breaks dependency 'audit=4.2.1' required by
   lib32-audit`), `-Syu` no longer aborts. The package is shown under *Blocked*

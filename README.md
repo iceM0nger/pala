@@ -35,8 +35,10 @@ Built for Arch Linux and CachyOS.
   and arch-update abort.
 - **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
   repos, then the **AUR** through paru or yay, all in one table.
-- **After the upgrade**: `.pacnew`/`.pacsave` files to merge, services still
-  running old code, and a reboot notice when the running kernel was replaced.
+- **After the upgrade**: `.pacnew` files identical to your config are removed,
+  the rest can be merged right away with `pacdiff`; services still running old
+  code can be restarted with one key (never the display manager or anything
+  that would end your session); a reboot notice when the kernel was replaced.
 - **Update notifier**: hourly checks with a notification that stays until you
   close it, reminders while updates wait, and a line in every new terminal.
 - **Live repo sync**: every repo listed as ✓ up to date or ↓ updated.
