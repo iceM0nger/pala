@@ -192,10 +192,7 @@ pub fn check(notify: bool) -> Result<()> {
     save(&s)
 }
 
-fn send_notification(s: &State) {
-    if !which("notify-send") {
-        return;
-    }
+fn notification_text(s: &State) -> (String, String) {
     let title = match s.total() {
         0 => "Arch News to read".to_string(),
         1 => "1 update available".to_string(),
@@ -211,20 +208,157 @@ fn send_notification(s: &State) {
     if s.news > 0 {
         body.push(format!("{} Arch News", s.news));
     }
-    let body = format!("{}\nRun: pala -Syu", body.join(" · "));
+    (
+        title,
+        format!("{}\nClick to run pala -Syu", body.join(" · ")),
+    )
+}
+
+/// Show the notification through `pala notify-popup`, which waits for the
+/// click. It runs in its own systemd unit, so the hourly check can finish.
+fn send_notification(s: &State) {
+    if !which("notify-send") {
+        return;
+    }
+    let (title, body) = notification_text(s);
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    if which("systemd-run") {
+        // A fixed unit name: a new reminder takes over from the old one.
+        let _ = Command::new("systemctl")
+            .args(["--user", "stop", "pala-notify.service"])
+            .stderr(std::process::Stdio::null())
+            .status();
+        let ok = Command::new("systemd-run")
+            .args(["--user", "--collect", "--quiet", "--unit=pala-notify", "--"])
+            .arg(&exe)
+            .args(["notify-popup", &title, &body])
+            .status()
+            .is_ok_and(|st| st.success());
+        if ok {
+            return;
+        }
+    }
+    // No systemd user session: a detached process.
+    use std::os::unix::process::CommandExt;
+    let _ = unsafe {
+        Command::new(&exe)
+            .args(["notify-popup", &title, &body])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .pre_exec(|| {
+                libc::setsid();
+                Ok(())
+            })
+            .spawn()
+    };
+}
+
+fn popup_id_path() -> Option<PathBuf> {
+    state_path().map(|p| p.with_file_name("notification-id"))
+}
+
+/// Show the notification and wait: a click (or "Update now") opens a
+/// terminal running `pala -Syu`. Replaces pala's previous notification.
+pub fn popup(title: &str, body: &str) -> Result<()> {
+    let id_file = popup_id_path();
+    let old_id = id_file
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.parse::<u32>().is_ok());
+    let mut cmd = Command::new("notify-send");
     // critical: stays on screen until closed, and in the history after.
-    let _ = Command::new("notify-send")
-        .args([
-            "-u",
-            "critical",
-            "-a",
-            "pala",
-            "-i",
-            "system-software-update",
-        ])
-        .arg(&title)
-        .arg(&body)
-        .status();
+    cmd.args([
+        "-u",
+        "critical",
+        "-a",
+        "pala",
+        "-i",
+        "system-software-update",
+    ])
+    .args(["-p", "-A", "default=Update now", "-A", "update=Update now"]);
+    if let Some(id) = &old_id {
+        cmd.args(["-r", id]);
+    }
+    let mut child = cmd
+        .arg(title)
+        .arg(body)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .context("failed to run notify-send")?;
+    let out = child.stdout.take().context("no output from notify-send")?;
+    let mut lines = std::io::BufRead::lines(std::io::BufReader::new(out));
+    // First line: the notification id (-p), then the action, if clicked.
+    if let (Some(Ok(id)), Some(p)) = (lines.next(), &id_file) {
+        let _ = std::fs::write(p, id.trim());
+    }
+    let action = lines.next().and_then(|l| l.ok()).unwrap_or_default();
+    let _ = child.wait();
+    if matches!(action.trim(), "default" | "update") {
+        open_terminal()?;
+    }
+    Ok(())
+}
+
+/// Terminals tried in order when `terminal = auto`, with how each one is
+/// told to run a command.
+const TERMINALS: &[(&str, &[&str])] = &[
+    ("konsole", &["-e"]),
+    ("ghostty", &["-e"]),
+    ("kitty", &[]),
+    ("alacritty", &["-e"]),
+    ("wezterm", &["start", "--"]),
+    ("foot", &[]),
+    ("gnome-terminal", &["--"]),
+    ("kgx", &["--"]),
+    ("xfce4-terminal", &["-x"]),
+    ("tilix", &["-e"]),
+    ("xterm", &["-e"]),
+];
+
+/// The command line that opens a terminal running `script`.
+pub fn terminal_command(
+    setting: &str,
+    script: &str,
+    found: impl Fn(&str) -> bool,
+) -> Option<Vec<String>> {
+    let run = ["sh".to_string(), "-c".to_string(), script.to_string()];
+    if setting != "auto" {
+        // "foot", "kitty", or a full prefix like "wezterm start --".
+        let mut words: Vec<String> = setting.split_whitespace().map(str::to_string).collect();
+        if words.len() == 1
+            && let Some((_, flags)) = TERMINALS.iter().find(|(t, _)| *t == words[0])
+        {
+            words.extend(flags.iter().map(|f| f.to_string()));
+        }
+        words.extend(run);
+        return Some(words);
+    }
+    TERMINALS.iter().find(|(t, _)| found(t)).map(|(t, flags)| {
+        let mut v = vec![t.to_string()];
+        v.extend(flags.iter().map(|f| f.to_string()));
+        v.extend(run.clone());
+        v
+    })
+}
+
+fn open_terminal() -> Result<()> {
+    let setting = crate::settings::settings().terminal.clone();
+    let script = "pala -Syu; echo; printf 'Press Enter to close '; read _";
+    let argv = std::env::var("TERMINAL")
+        .ok()
+        .filter(|_| setting == "auto")
+        .and_then(|t| terminal_command(&t, script, which))
+        .filter(|v| which(&v[0]))
+        .or_else(|| terminal_command(&setting, script, which))
+        .context("no terminal found: set `terminal` in pala.conf [options]")?;
+    Command::new(&argv[0])
+        .args(&argv[1..])
+        .spawn()
+        .with_context(|| format!("failed to start {}", argv[0]))?;
+    Ok(())
 }
 
 /// For the shell: `pala notice` in ~/.zshrc.
@@ -382,6 +516,29 @@ mod tests {
         };
         assert!(should_notify(&st(3, 1, 0), &prev, now, 3));
         assert!(!should_notify(&st(0, 0, 0), &State::default(), now, 3));
+    }
+
+    #[test]
+    fn terminal_command_lines() {
+        let none = |_: &str| false;
+        let only = |name: &'static str| move |t: &str| t == name;
+        assert_eq!(terminal_command("auto", "x", none), None);
+        assert_eq!(
+            terminal_command("auto", "x", only("kitty")).unwrap(),
+            vec!["kitty", "sh", "-c", "x"]
+        );
+        assert_eq!(
+            terminal_command("auto", "x", only("konsole")).unwrap(),
+            vec!["konsole", "-e", "sh", "-c", "x"]
+        );
+        assert_eq!(
+            terminal_command("wezterm", "x", none).unwrap(),
+            vec!["wezterm", "start", "--", "sh", "-c", "x"]
+        );
+        assert_eq!(
+            terminal_command("myterm --run", "x", none).unwrap(),
+            vec!["myterm", "--run", "sh", "-c", "x"]
+        );
     }
 
     #[test]

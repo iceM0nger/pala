@@ -1,1 +1,6 @@
 /target
+# makepkg output
+/packaging/*/pkg/
+/packaging/*/src/
+/packaging/*/*.pkg.tar.*
+/packaging/*/*.tar.gz

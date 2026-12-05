@@ -6,6 +6,7 @@
 //! news          = yes     # show new Arch News before -Syu
 //! after_upgrade = yes     # .pacnew files, services to restart, reboot
 //! remind_hours  = 3       # notifier: remind again after this long
+//! terminal      = auto    # opened when the notification is clicked
 //! ```
 use std::sync::OnceLock;
 
@@ -16,6 +17,8 @@ pub struct Settings {
     pub news: bool,
     pub after_upgrade: bool,
     pub remind_hours: u64,
+    /// "auto" or a terminal command (`konsole`, `wezterm start --` ...).
+    pub terminal: String,
 }
 
 impl Default for Settings {
@@ -25,6 +28,7 @@ impl Default for Settings {
             news: true,
             after_upgrade: true,
             remind_hours: 3,
+            terminal: "auto".into(),
         }
     }
 }
@@ -73,6 +77,16 @@ impl Settings {
                 continue; // the color parser reports this one
             };
             let key = key.trim().to_lowercase().replace('-', "_");
+            if key == "terminal" {
+                // keeps its words and case: "wezterm start --"
+                let v = value.split(" #").next().unwrap_or("").trim();
+                if v.is_empty() {
+                    warnings.push(format!("line {}: empty terminal", n + 1));
+                } else {
+                    self.terminal = v.to_string();
+                }
+                continue;
+            }
             let value = value.split_whitespace().next().unwrap_or("").to_lowercase();
             let bad = |w: &mut Vec<String>| {
                 w.push(format!("line {}: bad value {value:?} for {key}", n + 1))
@@ -117,7 +131,8 @@ mod tests {
         assert!(s.after_upgrade);
         assert_eq!(s.remind_hours, 6);
         assert_eq!(w.len(), 2, "{w:?}");
-        s.apply("[options]\naur_helper = none\n");
+        s.apply("[options]\naur_helper = none\nterminal = wezterm start --  # mine\n");
         assert_eq!(s.aur_helper, None);
+        assert_eq!(s.terminal, "wezterm start --");
     }
 }

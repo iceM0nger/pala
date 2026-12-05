@@ -90,6 +90,9 @@ enum Cmd {
     },
     /// One line for your shell: updates found by the last check
     Notice,
+    /// Show the update notification and wait for a click (used by `check`)
+    #[command(hide = true)]
+    NotifyPopup { title: String, body: String },
     /// Hourly update checks with notifications (systemd user timer)
     Notifier {
         #[command(subcommand)]
@@ -223,6 +226,7 @@ fn run() -> Result<()> {
         },
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
+        Cmd::NotifyPopup { title, body } => notify::popup(&title, &body),
         Cmd::Notifier { action } => match action.unwrap_or(NotifierCmd::Status) {
             NotifierCmd::Status => notify::status(),
             NotifierCmd::Enable => notify::enable(),

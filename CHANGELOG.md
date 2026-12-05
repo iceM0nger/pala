@@ -23,6 +23,9 @@ Everything arch-update did, in pala's look.
   (systemd user timer, hourly), critical notifications that stay until closed
   and come back every `remind_hours`, and `pala notice` for a reminder line
   in every new terminal.
+- Clicking the notification (or *Update now*) opens a terminal running
+  `pala -Syu` (`terminal` option, auto-detected by default). A new reminder
+  replaces the previous notification instead of stacking.
 - `[options]` section in `pala.conf`.
 
 ## [0.2.2] - 2026-12-04

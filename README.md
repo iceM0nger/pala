@@ -114,7 +114,8 @@ pala notifier enable
 A systemd user timer runs `pala check --notify` every hour. When updates wait you
 get a notification that stays on screen until you close it, and it comes back
 every `remind_hours` (default 3) while they still wait, or at once when new
-ones arrive. For a reminder in every new terminal, add to `~/.zshrc`:
+ones arrive. **Click it** (or *Update now*) to open a terminal running
+`pala -Syu`; set `terminal` in `pala.conf` if the right one is not picked. For a reminder in every new terminal, add to `~/.zshrc`:
 
 ```bash
 command -v pala >/dev/null && pala notice
@@ -154,6 +155,7 @@ aur_helper    = auto   # auto, paru, yay or none
 news          = yes    # Arch News before -Syu
 after_upgrade = yes    # .pacnew, services, reboot
 remind_hours  = 3      # notifier reminders
+terminal      = auto   # opened from the notification
 ```
 
 ## How it works
