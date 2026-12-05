@@ -97,6 +97,29 @@ pub fn kernel_replaced() -> Option<String> {
     (any && !modules.join(&release).exists()).then_some(release)
 }
 
+fn editor() -> &'static str {
+    if crate::exec::which("nvim") {
+        "nvim"
+    } else {
+        "vim"
+    }
+}
+
+/// pacdiff's DIFFPROG: it passes (new file, current file); open them the
+/// other way round, so your file is on the left and the new one on the right.
+pub fn diffprog(files: &[String]) -> anyhow::Result<()> {
+    use std::os::unix::process::CommandExt;
+    let mut args: Vec<&String> = files.iter().collect();
+    if args.len() == 2 {
+        args.swap(0, 1);
+    }
+    let err = std::process::Command::new(editor())
+        .arg("-d")
+        .args(args)
+        .exec();
+    Err(err.into())
+}
+
 /// A `.pacnew` with the same content as the file in use brings nothing new.
 pub fn identical_pacnew(pacnew: &Path) -> bool {
     if pacnew.extension().is_none_or(|x| x != "pacnew") {
@@ -175,26 +198,26 @@ pub fn report(interactive: bool) {
         for f in &files {
             println!("   {}", f.display());
         }
-        let diffprog = if crate::exec::which("nvim") {
-            "nvim -d"
-        } else {
-            "vim -d"
-        };
+        // pacdiff passes (new, current); `pala diffprog` shows yours on the left.
+        let exe = std::env::current_exe()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|_| "pala".into());
+        let diffprog = format!("{exe} diffprog");
         if crate::exec::which("pacdiff") {
             if ask
-                && crate::ui::confirm(&format!("Merge them now with pacdiff ({diffprog})?"))
-                    .unwrap_or(false)
+                && crate::ui::confirm(&format!(
+                    "Merge them now with pacdiff ({}: yours left, new right)?",
+                    editor()
+                ))
+                .unwrap_or(false)
             {
                 let _ = std::process::Command::new("pacdiff")
-                    .env("DIFFPROG", diffprog)
+                    .env("DIFFPROG", &diffprog)
                     .status();
             } else {
                 println!(
                     "   {}",
-                    style(format!(
-                        "merge them with: sudo DIFFPROG=\"{diffprog}\" pacdiff"
-                    ))
-                    .dim()
+                    style("merge them with: sudo DIFFPROG=\"pala diffprog\" pacdiff").dim()
                 );
             }
         }

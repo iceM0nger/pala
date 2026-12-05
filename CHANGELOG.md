@@ -36,6 +36,8 @@ Everything arch-update did, in pala's look.
   and pala offers to run `pacdiff` (with `nvim -d`) and to restart the
   services still running old code. Display managers, dbus, logind and
   gettys are never restarted. Nothing is asked with `--noconfirm`.
+- `pala diffprog` for pacdiff: your current file on the left, the new one on
+  the right (`sudo DIFFPROG="pala diffprog" pacdiff`).
 - Blocked upgrades: when a package's upgrade would break another one
   (`installing audit … breaks dependency 'audit=4.2.1' required by
   lib32-audit`), `-Syu` no longer aborts. The package is shown under *Blocked*

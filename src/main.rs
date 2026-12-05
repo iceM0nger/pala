@@ -90,6 +90,10 @@ enum Cmd {
     },
     /// One line for your shell: updates found by the last check
     Notice,
+    /// pacdiff helper: your file on the left, the new one on the right
+    /// (`sudo DIFFPROG="pala diffprog" pacdiff`)
+    #[command(hide = true)]
+    Diffprog { files: Vec<String> },
     /// Show the update notification and wait for a click (used by `check`)
     #[command(hide = true)]
     NotifyPopup { title: String, body: String },
@@ -226,6 +230,7 @@ fn run() -> Result<()> {
         },
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
+        Cmd::Diffprog { files } => after::diffprog(&files),
         Cmd::NotifyPopup { title, body } => notify::popup(&title, &body),
         Cmd::Notifier { action } => match action.unwrap_or(NotifierCmd::Status) {
             NotifierCmd::Status => notify::status(),
