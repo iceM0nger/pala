@@ -327,14 +327,44 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     if sysupgrade {
         news::show_unseen(opts.dry_run);
     }
-    let sp = ui::spinner("Resolving dependencies...");
-    let steps: Result<Vec<plan::Step>> = specs
-        .into_iter()
-        .map(|(op, t)| plan::plan_step(&conf, op, t))
+    let mut specs = specs;
+    let mut blocked: Vec<pacman::Notice> = Vec::new();
+    let steps = loop {
+        let sp = ui::spinner("Resolving dependencies...");
+        let steps: Result<Vec<plan::Step>> = specs
+            .iter()
+            .cloned()
+            .map(|(op, t)| plan::plan_step(&conf, op, t))
+            .collect();
+        sp.finish_and_clear();
+        match steps {
+            Ok(s) => break s,
+            Err(e) => {
+                // A system upgrade that would break another package: hold the
+                // culprit back and upgrade the rest, as `--ignore pkg` would.
+                let found = pacman::parse_blockers(&format!("{e:#}"));
+                let new: Vec<pacman::Notice> =
+                    found.into_iter().filter(|n| !blocked.contains(n)).collect();
+                if !sysupgrade || new.is_empty() || blocked.len() > 20 {
+                    return Err(e);
+                }
+                for n in &new {
+                    if let pacman::Notice::Blocked { name, .. } = n {
+                        for (op, _) in specs.iter_mut().filter(|(op, _)| is_sysupgrade(op)) {
+                            op.push("--ignore".into());
+                            op.push(name.clone());
+                        }
+                    }
+                }
+                blocked.extend(new);
+            }
+        }
+    };
+    let notices: Vec<pacman::Notice> = blocked
+        .iter()
+        .cloned()
+        .chain(steps.iter().flat_map(|s| s.notices.clone()))
         .collect();
-    sp.finish_and_clear();
-    let steps = steps?;
-    let notices: Vec<pacman::Notice> = steps.iter().flat_map(|s| s.notices.clone()).collect();
     let mut steps: Vec<plan::Step> = steps
         .into_iter()
         .filter(|s| !s.changes.is_empty())

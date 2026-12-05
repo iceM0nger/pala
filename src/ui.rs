@@ -176,6 +176,8 @@ type Row = [Field; COLS];
 struct Block {
     title: String,
     rows: Vec<Row>,
+    /// Lines printed under the rows, outside the grid.
+    foot: Vec<String>,
 }
 
 fn name_field(name: &str) -> Field {
@@ -263,10 +265,24 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
         blocks.push(Block {
             title: header((sec.paint)(th), sec.title, ""),
             rows: items.iter().map(|c| change_row(c)).collect(),
+            foot: vec![],
         });
     }
 
     let (mut kept, mut skipped, mut held, mut others) = (vec![], vec![], vec![], vec![]);
+    let (mut blocked, mut blocked_foot) = (vec![], vec![]);
+    let blocked_names: Vec<&str> = notices
+        .iter()
+        .filter_map(|n| match n {
+            Notice::Blocked { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    let installed = if blocked_names.is_empty() {
+        Default::default()
+    } else {
+        crate::pacman::installed_versions().unwrap_or_default()
+    };
     for n in notices {
         match n {
             // repo version  <  installed version
@@ -295,6 +311,8 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 blank(),
                 blank(),
             ]),
+            // Held back by pala because it is blocked: shown under Blocked.
+            Notice::Ignored { name, .. } if blocked_names.contains(&name.as_str()) => {}
             Notice::Ignored { name, old, new } => held.push([
                 name_field(name),
                 field(old, th.old_version),
@@ -303,9 +321,46 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 field("ignored", th.arrow),
                 blank(),
             ]),
+            Notice::Blocked {
+                name,
+                new,
+                dependency,
+                required_by,
+            } => {
+                let old = installed.get(name).cloned().unwrap_or_default();
+                blocked.push([
+                    field(name, th.removing),
+                    field(old, th.old_version),
+                    field("→", th.arrow),
+                    field(new, th.new_version),
+                    field("held", th.arrow),
+                    blank(),
+                ]);
+                blocked_foot.push(format!(
+                    "{name} {new} would break {required_by}, which needs {dependency}"
+                ));
+            }
             Notice::UpToDate { .. } => {}
             Notice::Other(w) => others.push(w),
         }
+    }
+    if !blocked.is_empty() {
+        let n = blocked_foot.len();
+        blocks.push(Block {
+            title: header(
+                th.removing,
+                "Blocked",
+                "(would break other packages · held back, the rest is upgraded)",
+            ),
+            rows: blocked,
+            foot: blocked_foot
+                .into_iter()
+                .chain((n > 0).then(|| {
+                    "usually fixed within a day or two, when the other package catches up"
+                        .to_string()
+                }))
+                .collect(),
+        });
     }
     for (rows, paint, title, note) in [
         (
@@ -331,6 +386,7 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
             blocks.push(Block {
                 title: header(paint, title, note),
                 rows,
+                foot: vec![],
             });
         }
     }
@@ -365,6 +421,9 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 }
             }
             println!(" {}", line.trim_start().trim_end());
+        }
+        for f in &b.foot {
+            println!(" {}", console::style(f).dim());
         }
     }
 

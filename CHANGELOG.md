@@ -27,6 +27,18 @@ Everything arch-update did, in pala's look.
   `pala -Syu` (`terminal` option, auto-detected by default). A new reminder
   replaces the previous notification instead of stacking.
 - `[options]` section in `pala.conf`.
+- Blocked upgrades: when a package's upgrade would break another one
+  (`installing audit … breaks dependency 'audit=4.2.1' required by
+  lib32-audit`), `-Syu` no longer aborts. The package is shown under *Blocked*
+  with the reason and held back; everything else is upgraded.
+
+### Fixed
+
+- pacman's reasons for a failed plan (printed on stdout) are shown with the
+  error.
+- AUR `-git` packages reported as `latest-commit` are upgrades, not
+  downgrades.
+- A clicked notification's terminal is no longer closed at once by systemd.
 
 ## [0.2.2] - 2026-12-04
 

@@ -29,6 +29,10 @@ Built for Arch Linux and CachyOS.
 - **Nothing hidden**: packages pacman leaves alone get their own sections:
   *Warning* (installed version newer than the repo), *Held back*
   (`IgnorePkg`/`IgnoreGroup`) and *Skipped* (`--needed`).
+- **Upgrades that don't stop**: when one package would break another (repos
+  briefly out of step, like `audit` vs `lib32-audit`), pala shows it under
+  *Blocked* with the reason, holds it back and upgrades the rest, where pacman
+  and arch-update abort.
 - **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
   repos, then the **AUR** through paru or yay, all in one table.
 - **After the upgrade**: `.pacnew`/`.pacsave` files to merge, services still

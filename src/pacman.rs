@@ -58,6 +58,41 @@ pub fn failure_message(stderr: &str, stdout: &str) -> String {
     lines.join("\n")
 }
 
+/// Packages whose upgrade pacman refuses because it would break another
+/// package, from a failed plan's error message.
+pub fn parse_blockers(msg: &str) -> Vec<Notice> {
+    let mut out: Vec<Notice> = Vec::new();
+    for line in msg.lines() {
+        let line = line.trim().trim_start_matches(":: ");
+        let Some(rest) = line.strip_prefix("installing ") else {
+            continue;
+        };
+        // audit (4.2.2-1.1) breaks dependency 'audit=4.2.1' required by lib32-audit
+        let Some((name, rest)) = rest.split_once(" (") else {
+            continue;
+        };
+        let Some((new, rest)) = rest.split_once(") breaks dependency '") else {
+            continue;
+        };
+        let Some((dependency, required_by)) = rest.split_once("' required by ") else {
+            continue;
+        };
+        if out
+            .iter()
+            .any(|n| matches!(n, Notice::Blocked { name: x, .. } if x == name))
+        {
+            continue;
+        }
+        out.push(Notice::Blocked {
+            name: name.to_string(),
+            new: new.to_string(),
+            dependency: dependency.to_string(),
+            required_by: required_by.trim().to_string(),
+        });
+    }
+    out
+}
+
 /// A pacman warning that pala understands.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
@@ -73,6 +108,15 @@ pub enum Notice {
         name: String,
         old: String,
         new: String,
+    },
+    /// An upgrade pacman refuses because it would break another package:
+    /// `installing audit (4.2.2-1.1) breaks dependency 'audit=4.2.1' required by lib32-audit`.
+    /// pala holds it back and upgrades the rest.
+    Blocked {
+        name: String,
+        new: String,
+        dependency: String,
+        required_by: String,
     },
     /// `libplist-2.7.0-3.1 is up to date -- reinstalling` (or `-- skipping` with --needed)
     UpToDate {
@@ -291,6 +335,23 @@ pub fn is_remote(location: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_blockers() {
+        let msg = "failed to prepare transaction (could not satisfy dependencies)\n  \
+                   installing audit (4.2.2-1.1) breaks dependency 'audit=4.2.1' required by lib32-audit\n  \
+                   unable to satisfy dependency 'libx.so=3' required by foo";
+        assert_eq!(
+            parse_blockers(msg),
+            vec![Notice::Blocked {
+                name: "audit".into(),
+                new: "4.2.2-1.1".into(),
+                dependency: "audit=4.2.1".into(),
+                required_by: "lib32-audit".into(),
+            }]
+        );
+        assert!(parse_blockers("some other error").is_empty());
+    }
 
     #[test]
     fn failure_includes_reasons() {
