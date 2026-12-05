@@ -79,7 +79,7 @@ impl Default for Theme {
             reinstall_repo: Paint::Color(Color::Red),
             frame: rgb(0x8a, 0xb4, 0x3c),            // yellow-green box
             bar: Paint::Color(Color::AnsiValue(37)), // teal
-            bar_empty: Paint::Color(Color::AnsiValue(238)),
+            bar_empty: Paint::Color(Color::AnsiValue(160)), // red: what is left
             percent: Paint::Color(Color::AnsiValue(110)), // light blue
         }
     }

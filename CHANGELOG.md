@@ -29,6 +29,9 @@ Everything arch-update did, in pala's look.
 - `[options]` section in `pala.conf`.
 - The part of a new version that changed is shown in red
   (`9.1.17 → 9.1.`**`18`**), like Nala. Color key `version_diff`.
+- Nala-style install log: `Upgrading:  libffi (3.8.3-1.1) over (3.8.2-1.1)`,
+  `Running hook: …`, a red unfinished bar part (`bar_empty`, default 160) and
+  a green `✔ Finished successfully in …` at the end.
 - Blocked upgrades: when a package's upgrade would break another one
   (`installing audit … breaks dependency 'audit=4.2.1' required by
   lib32-audit`), `-Syu` no longer aborts. The package is shown under *Blocked*

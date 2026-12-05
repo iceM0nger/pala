@@ -219,6 +219,31 @@ fn version_field(old: &str, new: &str) -> Field {
     }
 }
 
+/// One line of the install log, Nala style:
+/// `Upgrading:    libffi (3.8.3-1.1) over (3.8.2-1.1)`.
+pub fn install_line(verb: &str, name: &str, old: Option<&str>, new: Option<&str>) -> String {
+    let th = theme();
+    let (label, paint) = match verb {
+        "installing" => ("Installing:", th.installing),
+        "upgrading" => ("Upgrading:", th.upgrading),
+        "downgrading" => ("Downgrading:", th.downgrading),
+        "reinstalling" => ("Reinstalling:", th.reinstalling),
+        "removing" => ("Removing:", th.removing),
+        _ => (verb, th.installing),
+    };
+    let ver = |v: &str| format!("({})", th.percent.paint(v, false));
+    let versions = match (verb, old, new) {
+        ("upgrading" | "downgrading", Some(o), Some(n)) => format!(" {} over {}", ver(n), ver(o)),
+        ("removing", Some(o), _) => format!(" {}", ver(o)),
+        (_, _, Some(n)) => format!(" {}", ver(n)),
+        (_, Some(o), None) => format!(" {}", ver(o)),
+        _ => String::new(),
+    };
+    // pad the label as plain text, then color it, so the names line up
+    let pad = " ".repeat(14usize.saturating_sub(label.len()));
+    format!("{}{pad}{name}{versions}", paint.paint(label, true))
+}
+
 fn name_field(name: &str) -> Field {
     Field {
         bold: true,
@@ -560,7 +585,12 @@ pub fn print_summary(elapsed: Duration, downloaded: u64, steps: &[Step]) {
     println!(
         "\n{} {} {dot} {} {dot} downloaded {} {dot} disk {}",
         style("✔").green().bold(),
-        style(format!("Done in {:.1}s", elapsed.as_secs_f64())).bold(),
+        style(format!(
+            "Finished successfully in {:.1}s",
+            elapsed.as_secs_f64()
+        ))
+        .green()
+        .bold(),
         parts.join(", "),
         style(bytes(downloaded)).bold(),
         style(signed_bytes(disk_delta(steps))).bold(),
@@ -592,6 +622,27 @@ pub fn warn(msg: impl std::fmt::Display) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn install_lines() {
+        console::set_colors_enabled(false);
+        assert_eq!(
+            install_line("upgrading", "libffi", Some("3.8.2-1.1"), Some("3.8.3-1.1")),
+            "Upgrading:    libffi (3.8.3-1.1) over (3.8.2-1.1)"
+        );
+        assert_eq!(
+            install_line("installing", "neovim", None, Some("0.11.0-1")),
+            "Installing:   neovim (0.11.0-1)"
+        );
+        assert_eq!(
+            install_line("removing", "oldlib", Some("1.0-1"), None),
+            "Removing:     oldlib (1.0-1)"
+        );
+        assert_eq!(
+            install_line("reinstalling", "mesa", Some("25.1-1"), Some("25.1-1")),
+            "Reinstalling: mesa (25.1-1)"
+        );
+    }
 
     #[test]
     fn marks_changed_version_part() {

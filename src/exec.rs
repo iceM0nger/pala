@@ -255,20 +255,21 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
                 }
                 pb.inc(1);
                 pb.set_message(name.to_string());
-                let v = match verb {
-                    "removing" => style(verb).red(),
-                    "upgrading" => style(verb).cyan(),
-                    "downgrading" => style(verb).magenta(),
-                    "reinstalling" => style(verb).blue(),
-                    _ => style(verb).green(),
-                };
-                crate::ui::line(&pb, format!("{:>12} {}", v.bold(), name));
+                let planned = done.changes.iter().find(|c| c.name == name);
+                let old = planned
+                    .and_then(|c| c.old_version.clone())
+                    .or_else(|| before.get(name).cloned());
+                let new = planned.and_then(|c| c.new_version.clone());
+                crate::ui::line(
+                    &pb,
+                    crate::ui::install_line(verb, name, old.as_deref(), new.as_deref()),
+                );
             }
             Event::Hook(h) => {
                 pb.set_message(h.trim_end_matches("...").to_string());
                 crate::ui::line(
                     &pb,
-                    format!("{:>12} {}", style("hook").dim(), style(h).dim()),
+                    format!("{} {}", style("Running hook:").dim(), style(h).dim()),
                 );
             }
             Event::Status(s) => pb.set_message(
