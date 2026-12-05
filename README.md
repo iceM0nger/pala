@@ -117,9 +117,13 @@ every `remind_hours` (default 3) while they still wait, or at once when new
 ones arrive. **Click it** (or *Update now*) to open a terminal running
 `pala -Syu`; set `terminal` in `pala.conf` if the right one is not picked. For a reminder in every new terminal, add to `~/.zshrc`:
 
-```bash
+```zsh
 command -v pala >/dev/null && pala notice
 ```
+
+With Powerlevel10k, put it at the very top, **above** the instant-prompt
+block: p10k warns about any output after that block. `pala notice` only reads
+a small file, so it costs nothing at startup.
 
 ```
 :: 4 updates waiting (1 AUR) · 1 Arch News · run pala -Syu

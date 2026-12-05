@@ -424,10 +424,14 @@ pub fn enable() -> Result<()> {
     println!("{blue} Update checks every hour, first one in about 3 minutes.");
     println!("{blue} Notifications stay until you close them, and come back every few hours");
     println!("   while updates wait (remind_hours in pala.conf).");
-    println!("{blue} So every new terminal reminds you too, add this line to ~/.zshrc:");
+    println!("{blue} So every new terminal reminds you too, add this to ~/.zshrc:");
     println!(
         "   {}",
         style("command -v pala >/dev/null && pala notice").bold()
+    );
+    println!(
+        "   {}",
+        style("(with Powerlevel10k: at the very top, above the instant-prompt block)").dim()
     );
     Ok(())
 }
