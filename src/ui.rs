@@ -258,7 +258,7 @@ fn change_row(c: &Change) -> Row {
     let repo = || field(&c.repo, th.repo);
     // AUR packages are built locally: no download size to show.
     let size = |n: u64| {
-        if c.repo == "aur" {
+        if c.repo == "aur" || c.repo.starts_with("flatpak") {
             blank()
         } else {
             field(bytes(n), th.size)

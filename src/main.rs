@@ -4,6 +4,7 @@ mod compat;
 mod conf;
 mod download;
 mod exec;
+mod flatpak;
 mod history;
 mod hook;
 mod merge;
@@ -385,6 +386,12 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         sp.finish_and_clear();
         steps.extend(aur_step);
     }
+    if sysupgrade && flatpak::enabled() {
+        let sp = ui::spinner("Checking Flatpak updates...");
+        let flatpak_step = flatpak::plan();
+        sp.finish_and_clear();
+        steps.extend(flatpak_step);
+    }
     if steps.is_empty() {
         ui::print_plan(&[], &notices);
         println!("\n{} Nothing to do.", style("::").blue().bold());
@@ -413,6 +420,16 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         // The AUR helper's own pacman runs are recorded by the hooks.
         if aur::is_aur(step) {
             match aur::upgrade(step, opts.assume_yes) {
+                Ok(()) => aur_done.push(step.clone()),
+                Err(e) => {
+                    failure = Some(e);
+                    break;
+                }
+            }
+            continue;
+        }
+        if flatpak::is_flatpak(step) {
+            match flatpak::upgrade(step) {
                 Ok(()) => aur_done.push(step.clone()),
                 Err(e) => {
                     failure = Some(e);

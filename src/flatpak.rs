@@ -1,0 +1,242 @@
+//! Flatpak updates, for the system installation and the user's own.
+//!
+//! The system installation is updated as root; the user installation
+//! (~/.local/share/flatpak) as the user who ran pala (SUDO_USER).
+use crate::exec::which;
+use crate::plan::{Action, Change, Step};
+use crate::settings::settings;
+use anyhow::{Context, Result, bail};
+use console::style;
+use std::collections::HashMap;
+use std::process::{Command, Stdio};
+
+/// Marks the Flatpak step in a transaction (it is not a pacman operation).
+pub const FLATPAK_OP: &str = "--flatpak";
+
+pub fn is_flatpak(step: &Step) -> bool {
+    step.op.first().is_some_and(|o| o == FLATPAK_OP)
+}
+
+pub fn enabled() -> bool {
+    settings().flatpak && which("flatpak")
+}
+
+fn is_root() -> bool {
+    // SAFETY: geteuid has no preconditions.
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// Which installation a command works on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Install {
+    System,
+    User,
+}
+
+impl Install {
+    fn flag(self) -> &'static str {
+        match self {
+            Install::System => "--system",
+            Install::User => "--user",
+        }
+    }
+}
+
+/// `flatpak <flag>` run by the right account, or None when there is no
+/// user to run a user-installation command as.
+fn command(install: Install) -> Option<Command> {
+    let mut c = if install == Install::User && is_root() {
+        let user = std::env::var("SUDO_USER").ok().filter(|u| u != "root")?;
+        let mut c = Command::new("sudo");
+        c.args(["-H", "-u", &user, "--", "flatpak"]);
+        c
+    } else {
+        Command::new("flatpak")
+    };
+    c.arg(install.flag());
+    Some(c)
+}
+
+fn output(install: Install, args: &[&str]) -> Result<String> {
+    let mut cmd = command(install).context("no user to run flatpak as")?;
+    let out = cmd
+        .args(args)
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .context("failed to run flatpak")?;
+    if !out.status.success() {
+        bail!(
+            "flatpak {} {} failed: {}",
+            install.flag(),
+            args.join(" "),
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Rows of `--columns=application,version,branch` output, tab separated.
+/// Header lines (only printed to a terminal) are skipped.
+fn parse_rows(text: &str) -> Vec<(String, String, String)> {
+    let mut seen = std::collections::HashSet::new();
+    text.lines()
+        .filter_map(|l| {
+            let mut f = l.split('\t').map(str::trim);
+            let app = f.next()?.to_string();
+            if !app.contains('.') || app.contains(' ') {
+                return None;
+            }
+            let version = f.next().unwrap_or("").to_string();
+            let branch = f.next().unwrap_or("").to_string();
+            Some((app, version, branch))
+        })
+        .filter(|(a, _, b)| seen.insert(format!("{a}/{b}")))
+        .collect()
+}
+
+/// A short name for an application ID: `org.mozilla.firefox` stays as it
+/// is, but `org.freedesktop.Platform.GL.nvidia-620-85-02` is easier to read
+/// with its branch when the version is unknown.
+fn label(app: &str, branch: &str, version: &str) -> String {
+    if version.is_empty() && !branch.is_empty() {
+        format!("{app}//{branch}")
+    } else {
+        app.to_string()
+    }
+}
+
+fn to_changes(
+    updates: Vec<(String, String, String)>,
+    installed: &HashMap<String, String>,
+    repo: &str,
+) -> Vec<Change> {
+    updates
+        .into_iter()
+        .map(|(app, new, branch)| {
+            let old = installed
+                .get(&format!("{app}/{branch}"))
+                .cloned()
+                .unwrap_or_default();
+            Change {
+                name: label(&app, &branch, &new),
+                action: Action::Upgrade,
+                old_version: Some(old),
+                new_version: Some(if new.is_empty() { "new".into() } else { new }),
+                repo: repo.into(),
+                dl_size: 0,
+                url: None,
+                cached: false,
+                isize_old: 0,
+                isize_new: 0,
+            }
+        })
+        .collect()
+}
+
+fn updates_in(install: Install) -> Result<Vec<Change>> {
+    let cols = "--columns=application,version,branch";
+    let updates = parse_rows(&output(install, &["remote-ls", "--updates", cols])?);
+    if updates.is_empty() {
+        return Ok(vec![]);
+    }
+    let installed: HashMap<String, String> = parse_rows(&output(install, &["list", cols])?)
+        .into_iter()
+        .map(|(a, v, b)| (format!("{a}/{b}"), v))
+        .collect();
+    let repo = match install {
+        Install::System => "flatpak",
+        Install::User => "flatpak-user",
+    };
+    Ok(to_changes(updates, &installed, repo))
+}
+
+/// Pending updates in both installations. A user installation that does
+/// not exist or has no remotes simply has none.
+pub fn updates() -> Result<Vec<Change>> {
+    let mut all = updates_in(Install::System)?;
+    if let Ok(user) = updates_in(Install::User) {
+        all.extend(user);
+    }
+    Ok(all)
+}
+
+/// The Flatpak step for a system upgrade, if there is anything to do.
+pub fn plan() -> Option<Step> {
+    if !enabled() {
+        return None;
+    }
+    match updates() {
+        Ok(changes) if !changes.is_empty() => Some(Step {
+            op: vec![FLATPAK_OP.into()],
+            targets: vec![],
+            changes,
+            notices: vec![],
+        }),
+        Ok(_) => None,
+        Err(e) => {
+            crate::ui::warn(format!("Flatpak check failed: {e:#}"));
+            None
+        }
+    }
+}
+
+/// Run `flatpak update` for each installation that has updates.
+pub fn upgrade(step: &Step) -> Result<()> {
+    println!(
+        "\n{} {} {}",
+        style("::").blue().bold(),
+        style("Flatpak").bold(),
+        style(format!(
+            "({} update{})",
+            step.changes.len(),
+            if step.changes.len() == 1 { "" } else { "s" }
+        ))
+        .dim()
+    );
+    for (install, repo) in [
+        (Install::System, "flatpak"),
+        (Install::User, "flatpak-user"),
+    ] {
+        if !step.changes.iter().any(|c| c.repo == repo) {
+            continue;
+        }
+        let mut cmd = command(install).context("no user to run flatpak as")?;
+        // The plan was already confirmed: nothing more to ask.
+        let status = cmd
+            .args(["update", "--noninteractive", "-y"])
+            .status()
+            .context("failed to run flatpak")?;
+        if !status.success() {
+            bail!("flatpak {} update exited with {status}", install.flag());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_flatpak_rows() {
+        let text = "Application ID\tVersion\tBranch\n\
+                    org.mozilla.firefox\t133.0\tstable\n\
+                    org.freedesktop.Platform.GL.nvidia-620-85-02\t\t1.4\n\
+                    org.mozilla.firefox\t133.0\tstable\n";
+        let rows = parse_rows(text);
+        assert_eq!(rows.len(), 2, "header and duplicate skipped");
+        let installed = HashMap::from([("org.mozilla.firefox/stable".into(), "132.0".into())]);
+        let c = to_changes(rows, &installed, "flatpak");
+        assert_eq!(c[0].name, "org.mozilla.firefox");
+        assert_eq!(c[0].old_version.as_deref(), Some("132.0"));
+        assert_eq!(c[0].new_version.as_deref(), Some("133.0"));
+        assert_eq!(
+            c[1].name,
+            "org.freedesktop.Platform.GL.nvidia-620-85-02//1.4"
+        );
+        assert_eq!(c[1].new_version.as_deref(), Some("new"));
+        assert_eq!(c[1].repo, "flatpak");
+    }
+}

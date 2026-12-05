@@ -34,7 +34,8 @@ Built for Arch Linux and CachyOS.
   *Blocked* with the reason, holds it back and upgrades the rest, where pacman
   and arch-update abort.
 - **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
-  repos, then the **AUR** through paru or yay, all in one table.
+  repos, then the **AUR** through paru or yay, then **Flatpak**, all in one
+  table.
 - **After the upgrade**: `.pacnew` files identical to your config are removed,
   the rest can be merged right away with `pacdiff`, after an automatic
   backup and under a red help box (what each key does, which files are
@@ -100,7 +101,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala history` | list past transactions |
 | `pala history info 3` | what transaction 3 changed |
 | `pala history undo 3` | reverse transaction 3 |
-| `pala check` | look for repo, AUR and news updates, install nothing |
+| `pala check` | look for repo, AUR, Flatpak and news updates, install nothing |
 | `pala notifier enable` | check every hour and notify (as your user, no sudo) |
 | `pala notice` | one-line reminder for your shell (see below) |
 | `pala backups` | config backups made before merging .pacnew files, and how to restore |
@@ -165,6 +166,7 @@ number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
 ```ini
 [options]
 aur_helper    = auto   # auto, paru, yay or none
+flatpak       = yes    # Flatpak updates too
 news          = yes    # Arch News before -Syu
 after_upgrade = yes    # .pacnew, services, reboot
 remind_hours  = 3      # notifier reminders

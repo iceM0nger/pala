@@ -3,6 +3,7 @@
 //! ```ini
 //! [options]
 //! aur_helper    = auto    # auto, paru, yay or none
+//! flatpak       = yes     # Flatpak updates in -Syu and the notifier
 //! news          = yes     # show new Arch News before -Syu
 //! after_upgrade = yes     # .pacnew files, services to restart, reboot
 //! remind_hours  = 3       # notifier: remind again after this long
@@ -14,6 +15,7 @@ use std::sync::OnceLock;
 pub struct Settings {
     /// None = no AUR updates; Some("auto") = first of paru, yay found.
     pub aur_helper: Option<String>,
+    pub flatpak: bool,
     pub news: bool,
     pub after_upgrade: bool,
     pub remind_hours: u64,
@@ -25,6 +27,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             aur_helper: Some("auto".into()),
+            flatpak: true,
             news: true,
             after_upgrade: true,
             remind_hours: 3,
@@ -96,6 +99,10 @@ impl Settings {
                     "none" | "no" | "off" => self.aur_helper = None,
                     "auto" | "paru" | "yay" => self.aur_helper = Some(value.clone()),
                     _ => bad(&mut warnings),
+                },
+                "flatpak" => match yes_no(&value) {
+                    Some(b) => self.flatpak = b,
+                    None => bad(&mut warnings),
                 },
                 "news" => match yes_no(&value) {
                     Some(b) => self.news = b,

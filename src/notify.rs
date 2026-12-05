@@ -15,11 +15,13 @@ use std::process::Command;
 const UNIT: &str = "pala-check";
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct State {
     /// Unix time of the check.
     pub checked: i64,
     pub repo: Vec<String>,
     pub aur: Vec<String>,
+    pub flatpak: Vec<String>,
     pub news: usize,
     /// When the last notification went out, and for which updates.
     pub notified: i64,
@@ -28,13 +30,14 @@ pub struct State {
 
 impl State {
     pub fn total(&self) -> usize {
-        self.repo.len() + self.aur.len()
+        self.repo.len() + self.aur.len() + self.flatpak.len()
     }
     fn key(&self) -> String {
         format!(
-            "{}|{}|{}",
+            "{}|{}|{}|{}",
             self.repo.join(","),
             self.aur.join(","),
+            self.flatpak.join(","),
             self.news
         )
     }
@@ -88,10 +91,17 @@ pub fn notice_line(s: &State, local_db_changed: Option<i64>) -> Option<String> {
     }
     let mut parts = Vec::new();
     if s.total() > 0 {
-        let aur = if s.aur.is_empty() {
+        let mut extra = Vec::new();
+        if !s.aur.is_empty() {
+            extra.push(format!("{} AUR", s.aur.len()));
+        }
+        if !s.flatpak.is_empty() {
+            extra.push(format!("{} Flatpak", s.flatpak.len()));
+        }
+        let aur = if extra.is_empty() {
             String::new()
         } else {
-            format!(" ({} AUR)", s.aur.len())
+            format!(" ({})", extra.join(", "))
         };
         parts.push(format!(
             "{} update{} waiting{aur}",
@@ -160,6 +170,26 @@ pub fn check(notify: bool) -> Result<()> {
             Err(e) => crate::ui::warn(format!("AUR check failed: {e:#}")),
         }
     }
+    if crate::flatpak::enabled() {
+        match crate::flatpak::updates() {
+            Ok(c) => {
+                s.flatpak = c
+                    .into_iter()
+                    .map(|c| {
+                        format!(
+                            "{} {} -> {}",
+                            c.name,
+                            c.old_version
+                                .filter(|v| !v.is_empty())
+                                .unwrap_or("?".into()),
+                            c.new_version.unwrap_or_default()
+                        )
+                    })
+                    .collect()
+            }
+            Err(e) => crate::ui::warn(format!("Flatpak check failed: {e:#}")),
+        }
+    }
     if crate::settings::settings().news
         && let Ok(items) = crate::news::fetch()
     {
@@ -170,7 +200,11 @@ pub fn check(notify: bool) -> Result<()> {
     if s.total() == 0 && s.news == 0 {
         println!("{} System is up to date.", blue());
     } else {
-        for (title, list) in [("Repo updates", &s.repo), ("AUR updates", &s.aur)] {
+        for (title, list) in [
+            ("Repo updates", &s.repo),
+            ("AUR updates", &s.aur),
+            ("Flatpak updates", &s.flatpak),
+        ] {
             if !list.is_empty() {
                 println!("{} {}", blue(), style(title).bold());
                 for l in list {
@@ -204,6 +238,9 @@ fn notification_text(s: &State) -> (String, String) {
     }
     if !s.aur.is_empty() {
         body.push(format!("{} from the AUR", s.aur.len()));
+    }
+    if !s.flatpak.is_empty() {
+        body.push(format!("{} Flatpak", s.flatpak.len()));
     }
     if s.news > 0 {
         body.push(format!("{} Arch News", s.news));
