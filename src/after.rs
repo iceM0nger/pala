@@ -166,9 +166,17 @@ pub fn report(interactive: bool) {
     let ask = interactive && is_root();
     let blue = || style("::").blue().bold();
 
-    // Config files. Identical .pacnew files are just noise: remove them.
+    // Config files: back up first, then drop identical .pacnew files,
+    // then the red help box and the offer to merge.
     let mut files = pacnew_files(Path::new("/etc"));
-    if is_root() {
+    let mut backup: Option<PathBuf> = None;
+    if is_root() && !files.is_empty() {
+        match crate::merge::backup(&files) {
+            Ok(b) => backup = Some(b),
+            Err(e) => crate::ui::warn(format!("config backup failed: {e:#}")),
+        }
+    }
+    if backup.is_some() {
         let (same, rest): (Vec<PathBuf>, Vec<PathBuf>) =
             files.into_iter().partition(|f| identical_pacnew(f));
         let removed = same
@@ -195,16 +203,16 @@ pub fn report(interactive: bool) {
             style("Config files to merge").bold(),
             style(format!("({})", files.len())).dim()
         );
-        for f in &files {
-            println!("   {}", f.display());
-        }
+        crate::merge::print_box(&crate::merge::help_box(backup.as_deref(), &files));
         // pacdiff passes (new, current); `pala diffprog` shows yours on the left.
         let exe = std::env::current_exe()
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_else(|_| "pala".into());
         let diffprog = format!("{exe} diffprog");
         if crate::exec::which("pacdiff") {
+            // Never merge without a backup.
             if ask
+                && backup.is_some()
                 && crate::ui::confirm(&format!(
                     "Merge them now with pacdiff ({}: yours left, new right)?",
                     editor()
@@ -214,10 +222,18 @@ pub fn report(interactive: bool) {
                 let _ = std::process::Command::new("pacdiff")
                     .env("DIFFPROG", &diffprog)
                     .status();
+                if let Some(b) = &backup {
+                    println!(
+                        "{} {} {}",
+                        blue(),
+                        style("Something wrong? Restore everything:").bold(),
+                        style(format!("sudo tar -xzf {} -C /", b.display())).bold()
+                    );
+                }
             } else {
                 println!(
                     "   {}",
-                    style("merge them with: sudo DIFFPROG=\"pala diffprog\" pacdiff").dim()
+                    style("merge them later with: sudo DIFFPROG=\"pala diffprog\" pacdiff").dim()
                 );
             }
         }

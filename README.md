@@ -36,7 +36,9 @@ Built for Arch Linux and CachyOS.
 - **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
   repos, then the **AUR** through paru or yay, all in one table.
 - **After the upgrade**: `.pacnew` files identical to your config are removed,
-  the rest can be merged right away with `pacdiff`; services still running old
+  the rest can be merged right away with `pacdiff`, after an automatic
+  backup and under a red help box (what each key does, which files are
+  risky, how to restore; full guide in `/usr/share/doc/pala/MERGING.md`); services still running old
   code can be restarted with one key (never the display manager or anything
   that would end your session); a reboot notice when the kernel was replaced.
 - **Update notifier**: hourly checks with a notification that stays until you
@@ -101,6 +103,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala check` | look for repo, AUR and news updates, install nothing |
 | `pala notifier enable` | check every hour and notify (as your user, no sudo) |
 | `pala notice` | one-line reminder for your shell (see below) |
+| `pala backups` | config backups made before merging .pacnew files, and how to restore |
 | `pala hook` | are the history hooks installed? |
 | `sudo pala hook install` / `uninstall` | add / remove the hooks by hand |
 

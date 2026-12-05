@@ -36,6 +36,12 @@ Everything arch-update did, in pala's look.
   and pala offers to run `pacdiff` (with `nvim -d`) and to restart the
   services still running old code. Display managers, dbus, logind and
   gettys are never restarted. Nothing is asked with `--noconfirm`.
+- Merge safety: before any `.pacnew` is removed or merged, the files are
+  backed up to `/var/lib/pala/backups/etc-<date>.tar.gz` (last 20 kept,
+  `pala backups` lists them). A red box shows the backup, the restore
+  commands, and a table with each file, whether you edited it (from
+  `pacman -Qii`), the pacdiff key to press and why; boot and login files are
+  marked ⚠. No backup, no merge. Full guide: `/usr/share/doc/pala/MERGING.md`.
 - `pala diffprog` for pacdiff: your current file on the left, the new one on
   the right (`sudo DIFFPROG="pala diffprog" pacdiff`).
 - Blocked upgrades: when a package's upgrade would break another one

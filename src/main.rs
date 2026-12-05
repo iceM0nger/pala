@@ -6,6 +6,7 @@ mod download;
 mod exec;
 mod history;
 mod hook;
+mod merge;
 mod news;
 mod notify;
 mod pacman;
@@ -90,6 +91,8 @@ enum Cmd {
     },
     /// One line for your shell: updates found by the last check
     Notice,
+    /// Config backups made before merging .pacnew files, and how to restore
+    Backups,
     /// pacdiff helper: your file on the left, the new one on the right
     /// (`sudo DIFFPROG="pala diffprog" pacdiff`)
     #[command(hide = true)]
@@ -231,6 +234,7 @@ fn run() -> Result<()> {
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
+        Cmd::Backups => merge::list(),
         Cmd::NotifyPopup { title, body } => notify::popup(&title, &body),
         Cmd::Notifier { action } => match action.unwrap_or(NotifierCmd::Status) {
             NotifierCmd::Status => notify::status(),

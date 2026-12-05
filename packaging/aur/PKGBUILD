@@ -45,6 +45,7 @@ package() {
   install -Dm644 packaging/hooks/pala-post.hook "$pkgdir/usr/share/libalpm/hooks/pala-post.hook"
   install -Dm644 README.md           "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 CHANGELOG.md        "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
+  install -Dm644 docs/MERGING.md     "$pkgdir/usr/share/doc/pala/MERGING.md"
   install -Dm644 LICENSE             "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -dm755 "$pkgdir/var/lib/pala"
 }
