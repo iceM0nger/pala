@@ -6,7 +6,7 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-04
+## [0.3.0] - 2026-12-06
 
 Everything arch-update did, in pala's look.
 

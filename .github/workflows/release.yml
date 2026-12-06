@@ -27,7 +27,7 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           dir="pala-${ver}-x86_64-linux"
           mkdir -p "dist/$dir"
-          cp target/release/pala pala.conf README.md CHANGELOG.md LICENSE "dist/$dir/"
+          cp target/release/pala pala.conf README.md CHANGELOG.md LICENSE docs/MERGING.md "dist/$dir/"
           tar -C dist -czf "dist/$dir.tar.gz" "$dir"
           (cd dist && sha256sum "$dir.tar.gz" > "$dir.tar.gz.sha256")
 

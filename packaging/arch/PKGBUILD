@@ -14,7 +14,8 @@ makedepends=('cargo')
 optdepends=('pacman-contrib: repo update checks (checkupdates) and pacdiff'
             'libnotify: desktop notifications (notify-send)'
             'paru: AUR updates in pala -Syu'
-            'yay: AUR updates in pala -Syu')
+            'yay: AUR updates in pala -Syu'
+            'flatpak: Flatpak updates in pala -Syu')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')
 
