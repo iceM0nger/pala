@@ -2,7 +2,7 @@
 //!
 //! ```ini
 //! [options]
-//! aur_helper    = auto    # auto, paru, yay or none
+//! aur           = yes     # AUR packages: install, -Syu updates, -Ss
 //! flatpak       = yes     # Flatpak updates in -Syu and the notifier
 //! news          = yes     # show new Arch News before -Syu
 //! after_upgrade = yes     # .pacnew files, services to restart, reboot
@@ -13,8 +13,8 @@ use std::sync::OnceLock;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
-    /// None = no AUR updates; Some("auto") = first of paru, yay found.
-    pub aur_helper: Option<String>,
+    /// AUR support (pala builds the packages itself).
+    pub aur: bool,
     pub flatpak: bool,
     pub news: bool,
     pub after_upgrade: bool,
@@ -26,7 +26,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            aur_helper: Some("auto".into()),
+            aur: true,
             flatpak: true,
             news: true,
             after_upgrade: true,
@@ -95,11 +95,12 @@ impl Settings {
                 w.push(format!("line {}: bad value {value:?} for {key}", n + 1))
             };
             match key.as_str() {
-                "aur_helper" => match value.as_str() {
-                    "none" | "no" | "off" => self.aur_helper = None,
-                    "auto" | "paru" | "yay" => self.aur_helper = Some(value.clone()),
-                    _ => bad(&mut warnings),
+                "aur" => match yes_no(&value) {
+                    Some(b) => self.aur = b,
+                    None => bad(&mut warnings),
                 },
+                // Before 0.4 pala called paru or yay: `none` still turns the AUR off.
+                "aur_helper" => self.aur = !matches!(value.as_str(), "none" | "no" | "off"),
                 "flatpak" => match yes_no(&value) {
                     Some(b) => self.flatpak = b,
                     None => bad(&mut warnings),
@@ -133,13 +134,13 @@ mod tests {
         let w = s.apply(
             "[colors]\nname = red\n[options]\naur_helper = yay\nnews = no\nremind_hours = 6\nbogus = 1\nafter_upgrade = maybe\n",
         );
-        assert_eq!(s.aur_helper.as_deref(), Some("yay"));
+        assert!(s.aur);
         assert!(!s.news);
         assert!(s.after_upgrade);
         assert_eq!(s.remind_hours, 6);
         assert_eq!(w.len(), 2, "{w:?}");
         s.apply("[options]\naur_helper = none\nterminal = wezterm start --  # mine\n");
-        assert_eq!(s.aur_helper, None);
+        assert!(!s.aur);
         assert_eq!(s.terminal, "wezterm start --");
     }
 }

@@ -182,36 +182,113 @@ pub fn plan() -> Option<Step> {
     }
 }
 
-/// Run `flatpak update` for each installation that has updates.
+/// Lines of a stream, split at `\n` and at the `\r` flatpak redraws with.
+fn pump(pipe: impl std::io::Read + Send + 'static, tx: std::sync::mpsc::Sender<String>) {
+    std::thread::spawn(move || {
+        let mut pipe = pipe;
+        let mut buf = [0u8; 4096];
+        let mut line = Vec::new();
+        while let Ok(n) = pipe.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            for &b in &buf[..n] {
+                if b == b'\n' || b == b'\r' {
+                    if !line.is_empty() {
+                        let _ = tx.send(String::from_utf8_lossy(&line).into_owned());
+                        line.clear();
+                    }
+                } else {
+                    line.push(b);
+                }
+            }
+        }
+        if !line.is_empty() {
+            let _ = tx.send(String::from_utf8_lossy(&line).into_owned());
+        }
+    });
+}
+
+/// The application ID in a change name (`id//branch` when shown with it).
+fn app_id(name: &str) -> &str {
+    name.split("//").next().unwrap_or(name)
+}
+
+/// Run `flatpak update` for each installation that has updates, behind
+/// pala's progress bar and install lines.
 pub fn upgrade(step: &Step) -> Result<()> {
-    println!(
-        "\n{} {} {}",
-        style("::").blue().bold(),
-        style("Flatpak").bold(),
-        style(format!(
-            "({} update{})",
-            step.changes.len(),
-            if step.changes.len() == 1 { "" } else { "s" }
-        ))
-        .dim()
-    );
+    let total = step.changes.len() as u64;
+    let pb = crate::ui::framed_bar(total, crate::ui::Frame::Count);
+    pb.set_prefix("Flatpak");
+    pb.enable_steady_tick(std::time::Duration::from_millis(120));
+    let mut shown: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let show = |c: &crate::plan::Change, pb: &indicatif::ProgressBar| {
+        let old = c.old_version.as_deref().filter(|v| !v.is_empty());
+        let line = match old {
+            Some(o) => {
+                crate::ui::install_line("upgrading", &c.name, Some(o), c.new_version.as_deref())
+            }
+            None => crate::ui::install_line("upgrading", &c.name, None, None),
+        };
+        crate::ui::line(pb, line);
+        pb.inc(1);
+    };
     for (install, repo) in [
         (Install::System, "flatpak"),
         (Install::User, "flatpak-user"),
     ] {
-        if !step.changes.iter().any(|c| c.repo == repo) {
+        let changes: Vec<&crate::plan::Change> =
+            step.changes.iter().filter(|c| c.repo == repo).collect();
+        if changes.is_empty() {
             continue;
         }
         let mut cmd = command(install).context("no user to run flatpak as")?;
         // The plan was already confirmed: nothing more to ask.
-        let status = cmd
+        let mut child = cmd
             .args(["update", "--noninteractive", "-y"])
-            .status()
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .context("failed to run flatpak")?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        pump(
+            child.stdout.take().context("no flatpak output")?,
+            tx.clone(),
+        );
+        pump(child.stderr.take().context("no flatpak output")?, tx);
+        let mut tail: std::collections::VecDeque<String> = Default::default();
+        for line in rx {
+            // Updating 1/2… org.mozilla.firefox stable … : mark it done
+            // when flatpak moves on to it (or finishes).
+            for c in &changes {
+                if !shown.contains(&c.name) && line.contains(app_id(&c.name)) {
+                    shown.insert(c.name.clone());
+                    show(c, &pb);
+                }
+            }
+            pb.set_message(line.trim().chars().take(60).collect::<String>());
+            tail.push_back(line);
+            if tail.len() > 20 {
+                tail.pop_front();
+            }
+        }
+        let status = child.wait()?;
         if !status.success() {
+            pb.finish_and_clear();
+            for l in &tail {
+                println!("   {}", style(l).dim());
+            }
             bail!("flatpak {} update exited with {status}", install.flag());
         }
+        for c in &changes {
+            if shown.insert(c.name.clone()) {
+                show(c, &pb);
+            }
+        }
     }
+    pb.finish_and_clear();
     Ok(())
 }
 

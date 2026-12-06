@@ -319,7 +319,7 @@ fn ends_with_arch(a: &str) -> bool {
 }
 
 /// "/cache/freerdp-git-3.34.1.r261.gb761b3b-1-x86_64.pkg.tar.zst" -> "freerdp-git"
-fn package_name(file: &str) -> String {
+pub fn package_name(file: &str) -> String {
     let base = file.rsplit('/').next().unwrap_or(file);
     let stem = base
         .split(".pkg.tar")

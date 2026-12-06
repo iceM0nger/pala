@@ -225,6 +225,7 @@ pub fn install_line(verb: &str, name: &str, old: Option<&str>, new: Option<&str>
     let th = theme();
     let (label, paint) = match verb {
         "installing" => ("Installing:", th.installing),
+        "building" => ("Building:", th.installing),
         "upgrading" => ("Upgrading:", th.upgrading),
         "downgrading" => ("Downgrading:", th.downgrading),
         "reinstalling" => ("Reinstalling:", th.reinstalling),

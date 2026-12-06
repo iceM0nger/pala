@@ -22,7 +22,14 @@ Built for Arch Linux and CachyOS.
 ## Features
 
 - **pacman syntax**: `pala -Syu`, `pala -S pkg`, `pala -Rns pkg`, `pala -U file`.
-  Everything else (`-Ss`, `-Si`, `-Q*`, `-Sc`, `-F`, `-D` …) goes straight to pacman.
+  Everything else (`-Si`, `-Q*`, `-Sc`, `-F`, `-D` …) goes straight to pacman.
+- **AUR built in**: `pala -S pkg` installs from the AUR when the repos don't
+  have it (AUR dependencies included), `pala -Syu` updates AUR and `-git`
+  packages, `pala -Ss` searches the repos and the AUR together. No paru or
+  yay needed: pala builds with makepkg as your user and installs in one
+  transaction, with its own tables and progress bars. Before a build it shows
+  what changed in the PKGBUILD since your last build (all files the first
+  time).
 - **Clear plans**: aligned sections for *Installing*, *Upgrading* (`old → new`),
   *Downgrading*, *Reinstalling* and *Removing*, with repo and size, then one
   *Total* line: package counts, download size and disk change.
@@ -34,8 +41,7 @@ Built for Arch Linux and CachyOS.
   *Blocked* with the reason, holds it back and upgrades the rest, where pacman
   and arch-update abort.
 - **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
-  repos, then the **AUR** through paru or yay, then **Flatpak**, all in one
-  table.
+  repos, then the **AUR**, then **Flatpak**, all in one table.
 - **After the upgrade**: `.pacnew` files identical to your config are removed,
   the rest can be merged right away with `pacdiff`, after an automatic
   backup and under a red help box (what each key does, which files are
@@ -97,7 +103,9 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala -S --needed base-devel` | install, skip what is up to date |
 | `pala -Rns neovim` | remove with unneeded deps and config files |
 | `pala -U ./pkg.pkg.tar.zst` | install a local package |
-| `pala -Ss vim`, `pala -Qi bash` … | passed straight to pacman |
+| `pala -S spotify` | install from the AUR (when no repo has it) |
+| `pala -Ss vim` | search the repos and the AUR; each result shows where it is |
+| `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
 | `pala history` | list past transactions |
 | `pala history info 3` | what transaction 3 changed |
 | `pala history undo 3` | reverse transaction 3 |
@@ -165,7 +173,7 @@ number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
 
 ```ini
 [options]
-aur_helper    = auto   # auto, paru, yay or none
+aur           = yes    # AUR install, updates and search
 flatpak       = yes    # Flatpak updates too
 news          = yes    # Arch News before -Syu
 after_upgrade = yes    # .pacnew, services, reboot
@@ -195,6 +203,22 @@ saves the changes, labelled with the command and the frontend that ran it:
 
 pala's own transactions are skipped by the hooks, so nothing is recorded twice.
 AUR packages show with repository `local`.
+
+### AUR
+
+PKGBUILDs are cloned to `~/.cache/pala/aur/<package>` and built there with
+`makepkg` as your user (never as root). After the plan, pala lists each
+PKGBUILD as *new*, *changed since your last build* or *unchanged*, offers to
+show the changes in `less`, and asks before building. A failed build shows
+its last lines and the full log (`/tmp/pala-build-<package>.log`); nothing
+is installed then. Repo dependencies are installed first, AUR dependencies
+are built first, and new dependencies are marked as such. A repo upgrade held
+back because an AUR package pins the old version (`audit` and `lib32-audit`)
+goes in together with that package's new build.
+
+`-git` packages are updated when their upstream branch has new commits.
+Make dependencies stay installed (as dependencies): `pacman -Qdtq` lists
+them.
 
 More detail in [docs/PLAN.md](docs/PLAN.md).
 

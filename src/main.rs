@@ -1,5 +1,6 @@
 mod after;
 mod aur;
+mod aurbuild;
 mod compat;
 mod conf;
 mod download;
@@ -12,6 +13,7 @@ mod news;
 mod notify;
 mod pacman;
 mod plan;
+mod search;
 mod settings;
 mod theme;
 mod ui;
@@ -265,6 +267,9 @@ fn run() -> Result<()> {
 /// `pala -Syu`, `pala -S foo`, `pala -Rns foo`, `pala -Ss foo`...
 fn run_pacman_style(raw: &[String]) -> Result<()> {
     let label = raw.join(" ");
+    if let Some((terms, quiet)) = search::args(raw) {
+        return search::run(&terms, quiet);
+    }
     match compat::parse(raw) {
         compat::Mode::Passthrough { args, needs_root } => passthrough(&args, needs_root),
         compat::Mode::Refresh { level, extra } => {
@@ -338,6 +343,24 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         news::show_unseen(opts.dry_run);
     }
     let mut specs = specs;
+    // AUR packages named in an install are taken out of the pacman step.
+    let needed = specs
+        .iter()
+        .any(|(op, _)| op.iter().any(|o| o == "--needed"));
+    let mut aur_targets: Vec<String> = Vec::new();
+    if aur::enabled() {
+        let install = |op: &[String]| op.first().is_some_and(|o| o.starts_with("-S"));
+        for (op, targets) in specs.iter_mut() {
+            if install(op) && !targets.is_empty() {
+                let (repo, from_aur) = aur::split_targets(targets)?;
+                *targets = repo;
+                aur_targets.extend(from_aur);
+            }
+        }
+        if !aur_targets.is_empty() {
+            specs.retain(|(op, t)| !(install(op) && !is_sysupgrade(op) && t.is_empty()));
+        }
+    }
     let mut blocked: Vec<pacman::Notice> = Vec::new();
     let steps = loop {
         let sp = ui::spinner("Resolving dependencies...");
@@ -370,21 +393,71 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
             }
         }
     };
-    let notices: Vec<pacman::Notice> = blocked
-        .iter()
-        .cloned()
-        .chain(steps.iter().flat_map(|s| s.notices.clone()))
-        .collect();
     let mut steps: Vec<plan::Step> = steps
         .into_iter()
         .filter(|s| !s.changes.is_empty())
         .collect();
+    // Packages the repo step holds back (blocked, or --ignore) stay held.
+    let mut held: Vec<String> = specs
+        .iter()
+        .filter(|(op, _)| is_sysupgrade(op))
+        .flat_map(|(op, _)| plan::cli_values(op, "--ignore"))
+        .collect();
+    held.sort();
+    held.dedup();
+
     // AUR last: its builds may need the new repo packages.
-    if sysupgrade && aur::helper().is_some() {
+    let mut aur_names = aur_targets;
+    let mut versions = std::collections::HashMap::new();
+    if sysupgrade && aur::enabled() {
         let sp = ui::spinner("Checking AUR updates...");
-        let aur_step = aur::plan();
+        let found = aur::updates(&held);
         sp.finish_and_clear();
-        steps.extend(aur_step);
+        match found {
+            Ok(updates) => {
+                for (name, _, new) in updates {
+                    if new == aur::LATEST_COMMIT {
+                        versions.insert(name.clone(), new);
+                    }
+                    if !aur_names.contains(&name) {
+                        aur_names.push(name);
+                    }
+                }
+            }
+            Err(e) => ui::warn(format!("AUR check failed: {e:#}")),
+        }
+    }
+    let mut aur_plan = aur::AurPlan::default();
+    if !aur_names.is_empty() {
+        let sp = ui::spinner("Resolving AUR dependencies...");
+        let resolved = aur::resolve(&aur_names, &versions, needed);
+        sp.finish_and_clear();
+        aur_plan = resolved?;
+        // A repo upgrade held back because an AUR package pins the old
+        // version goes in together with that package's new build.
+        for n in &blocked {
+            if let pacman::Notice::Blocked {
+                name, required_by, ..
+            } = n
+                && aur_plan.builds_package(required_by)
+                && !aur_plan.with.contains(name)
+            {
+                aur_plan.with.push(name.clone());
+            }
+        }
+        if !aur_plan.repo_deps.is_empty() {
+            let deps = plan::plan_step(
+                &conf,
+                vec!["-S".into(), "--asdeps".into(), "--needed".into()],
+                aur_plan.repo_deps.clone(),
+            )?;
+            if !deps.changes.is_empty() {
+                steps.push(deps);
+            }
+        }
+        if !aur_plan.is_empty() {
+            steps.push(aur_plan.step());
+        }
     }
     if sysupgrade && flatpak::enabled() {
         let sp = ui::spinner("Checking Flatpak updates...");
@@ -392,6 +465,11 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         sp.finish_and_clear();
         steps.extend(flatpak_step);
     }
+    let notices: Vec<pacman::Notice> = blocked
+        .iter()
+        .cloned()
+        .chain(steps.iter().flat_map(|s| s.notices.clone()))
+        .collect();
     if steps.is_empty() {
         ui::print_plan(&[], &notices);
         println!("\n{} Nothing to do.", style("::").blue().bold());
@@ -407,33 +485,29 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         println!("Aborted.");
         return Ok(());
     }
+    if !aur_plan.is_empty() {
+        aurbuild::fetch(&aur_plan)?;
+        if !aurbuild::review(&aur_plan, opts.assume_yes)? {
+            println!("Aborted.");
+            return Ok(());
+        }
+    }
     conf.ensure_unlocked(opts.assume_yes)?;
 
     let start = Instant::now();
     let all: Vec<&plan::Change> = steps.iter().flat_map(|s| &s.changes).collect();
     let downloaded = download::fetch(&all, &conf)?;
 
-    // Packages the repo step held back must stay held in the AUR step.
-    let mut held: Vec<String> = specs
-        .iter()
-        .filter(|(op, _)| is_sysupgrade(op))
-        .flat_map(|(op, _)| plan::cli_values(op, "--ignore"))
-        .collect();
-    held.sort();
-    held.dedup();
     let mut done: Vec<plan::Step> = Vec::new();
     let mut aur_done: Vec<plan::Step> = Vec::new();
     let mut failure = None;
     for step in &steps {
-        // The AUR helper's own pacman runs are recorded by the hooks.
         if aur::is_aur(step) {
-            let pairs = aur::pairs(&blocked, step);
-            match aur::upgrade(step, opts.assume_yes, &held, &pairs) {
-                Ok(()) => aur_done.push(step.clone()),
-                Err(e) => {
-                    failure = Some(e);
-                    break;
-                }
+            let (ran, err) = aurbuild::build_all(&aur_plan, &conf, opts.assume_yes);
+            done.extend(ran);
+            if let Some(e) = err {
+                failure = Some(e);
+                break;
             }
             continue;
         }

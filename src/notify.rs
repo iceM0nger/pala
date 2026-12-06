@@ -159,8 +159,8 @@ pub fn check(notify: bool) -> Result<()> {
         Ok(r) => s.repo = r,
         Err(e) => crate::ui::warn(format!("{e:#}")),
     }
-    if let Some(h) = crate::aur::helper() {
-        match crate::aur::update_lines(&h) {
+    if crate::aur::enabled() {
+        match crate::aur::updates(&[]) {
             Ok(l) => {
                 s.aur = l
                     .into_iter()

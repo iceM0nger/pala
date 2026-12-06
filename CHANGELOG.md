@@ -6,16 +6,28 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- AUR step: packages the repo step held back (a blocked upgrade such as
-  `audit`, or `--ignore`) are passed to paru/yay with `--ignore`, so the
-  helper no longer tries to upgrade them and fails.
-- A blocked repo upgrade whose blocker has an AUR update (`audit` 4.2.2 and
-  `lib32-audit` 4.2.2) is no longer stuck: the rest of the AUR is upgraded
-  first, then the AUR package is built and installed (`-dd`), then the repo
-  package. If the build fails, nothing of the pair is installed. The plan
-  shows it as `with AUR`.
+- pala handles the AUR itself, no paru or yay needed: `pala -S pkg` installs
+  from the AUR when no repo has it (AUR dependencies are built first, repo
+  ones installed first), and `pala -Syu` updates AUR packages, `-git` ones
+  included (new upstream commits). PKGBUILDs are cloned to
+  `~/.cache/pala/aur` and built with makepkg as your user; the result is
+  installed in one pala transaction, recorded in history. Before building,
+  pala shows what changed in each PKGBUILD since your last build (all files
+  the first time) and asks. Out-of-date and orphaned AUR packages are noted
+  in the plan. Option `aur = yes|no` (replaces `aur_helper`; `none` still
+  turns the AUR off).
+- `pala -Ss` searches the repos and the AUR together; every result shows
+  where it is (`extra/…`, `aur/…`), AUR ones with votes and popularity.
+- Flatpak updates run behind pala's progress bar with its install lines
+  instead of flatpak's own output (shown only when it fails).
+
+### Changed
+
+- A repo upgrade that waits for an AUR package (`audit` with
+  `lib32-audit`) goes into the same pacman transaction as the AUR build,
+  instead of the earlier two-step workaround.
 
 ## [0.3.0] - 2026-12-06
 
