@@ -41,13 +41,15 @@ Built for Arch Linux and CachyOS.
   *Blocked* with the reason, holds it back and upgrades the rest, where pacman
   and arch-update abort.
 - **One update command**: `pala -Syu` shows unread **Arch News**, upgrades the
-  repos, then the **AUR**, then **Flatpak**, all in one table.
+  repos, then the **AUR**, then **Flatpak**, all in one table, then helps
+  with `.pacnew` files, services and clean-up.
 - **After the upgrade**: `.pacnew` files identical to your config are removed,
   the rest can be merged right away with `pacdiff`, after an automatic
   backup and under a red help box (what each key does, which files are
-  risky, how to restore; full guide in `/usr/share/doc/pala/MERGING.md`); services still running old
-  code can be restarted with one key (never the display manager or anything
-  that would end your session); a reboot notice when the kernel was replaced.
+  risky, how to restore; full guide in [docs/MERGING.md](docs/MERGING.md));
+  services still running old code can be restarted with one key (never the
+  display manager or anything that would end your session); a reboot notice
+  when the kernel was replaced.
 - **Clean-up after the upgrade**: orphan packages, unused Flatpak runtimes,
   and cached packages that are not installed or older than the installed
   version (one old version is kept for downgrades), each listed and asked
@@ -79,6 +81,15 @@ makepkg -si
 This installs `/usr/bin/pala`, the default config in `/etc/pala.conf`, the
 pacman hooks and the docs.
 
+Optional, for the features that need them:
+
+| Package | For |
+|---|---|
+| `git`, `base-devel` | AUR packages (clone and build) |
+| `pacman-contrib` | update checks (`checkupdates`) and `pacdiff` |
+| `libnotify` | desktop notifications |
+| `flatpak` | Flatpak updates and clean-up |
+
 ### Release binary
 
 Download `pala-<version>-x86_64-linux.tar.gz` from
@@ -87,7 +98,7 @@ Download `pala-<version>-x86_64-linux.tar.gz` from
 ```bash
 tar xf pala-*-x86_64-linux.tar.gz
 sudo install -Dm755 pala-*/pala /usr/local/bin/pala
-sudo pala hook install   # optional: record pacman/paru/arch-update runs too
+sudo pala hook install   # optional: record pacman/paru/yay/arch-update runs too
 ```
 
 ### From source
@@ -118,6 +129,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala notice` | one-line reminder for your shell (see below) |
 | `pala clean` | remove orphans, unused Flatpak runtimes and old cached packages (asks first) |
 | `pala backups` | config backups made before merging .pacnew files, and how to restore |
+| `sudo DIFFPROG="pala diffprog" pacdiff` | merge .pacnew files: your file left, the new one right |
 | `pala hook` | are the history hooks installed? |
 | `sudo pala hook install` / `uninstall` | add / remove the hooks by hand |
 
@@ -224,8 +236,8 @@ back because an AUR package pins the old version (`audit` and `lib32-audit`)
 goes in together with that package's new build.
 
 `-git` packages are updated when their upstream branch has new commits.
-Make dependencies stay installed (as dependencies): `pacman -Qdtq` lists
-them.
+Make dependencies stay installed as dependencies; the clean-up after
+`pala -Syu` (or `pala clean`) offers to remove them once nothing needs them.
 
 More detail in [docs/PLAN.md](docs/PLAN.md).
 
