@@ -11,6 +11,11 @@ and pala uses [Semantic Versioning](https://semver.org/).
 - AUR step: packages the repo step held back (a blocked upgrade such as
   `audit`, or `--ignore`) are passed to paru/yay with `--ignore`, so the
   helper no longer tries to upgrade them and fails.
+- A blocked repo upgrade whose blocker has an AUR update (`audit` 4.2.2 and
+  `lib32-audit` 4.2.2) is no longer stuck: the rest of the AUR is upgraded
+  first, then the AUR package is built and installed (`-dd`), then the repo
+  package. If the build fails, nothing of the pair is installed. The plan
+  shows it as `with AUR`.
 
 ## [0.3.0] - 2026-12-06
 

@@ -395,17 +395,27 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 required_by,
             } => {
                 let old = installed.get(name).cloned().unwrap_or_default();
+                // The blocker has an AUR update: both go in after its build.
+                let paired = steps
+                    .iter()
+                    .filter(|s| crate::aur::is_aur(s))
+                    .any(|s| s.changes.iter().any(|c| &c.name == required_by));
                 blocked.push([
                     field(name, th.removing),
                     field(old.clone(), th.old_version),
                     field("→", th.arrow),
                     version_field(&old, new),
-                    field("held", th.arrow),
+                    field(if paired { "with AUR" } else { "held" }, th.arrow),
                     blank(),
                 ]);
-                blocked_foot.push(format!(
-                    "{name} {new} would break {required_by}, which needs {dependency}"
-                ));
+                blocked_foot.push(if paired {
+                    format!(
+                        "{name} {new} needs the new {required_by} (AUR): \
+                         upgraded together after {required_by} is built"
+                    )
+                } else {
+                    format!("{name} {new} would break {required_by}, which needs {dependency}")
+                });
             }
             Notice::UpToDate { .. } => {}
             Notice::Other(w) => others.push(w),

@@ -427,7 +427,8 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     for step in &steps {
         // The AUR helper's own pacman runs are recorded by the hooks.
         if aur::is_aur(step) {
-            match aur::upgrade(step, opts.assume_yes, &held) {
+            let pairs = aur::pairs(&blocked, step);
+            match aur::upgrade(step, opts.assume_yes, &held, &pairs) {
                 Ok(()) => aur_done.push(step.clone()),
                 Err(e) => {
                     failure = Some(e);

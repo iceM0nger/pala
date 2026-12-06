@@ -140,6 +140,34 @@ pub fn plan() -> Option<Step> {
     }
 }
 
+/// A repo upgrade that was blocked by an AUR package which has an update
+/// itself: `audit` 4.2.2 breaks `lib32-audit` 4.2.1, and the AUR has
+/// `lib32-audit` 4.2.2. Neither can be upgraded alone (the helper installs
+/// repo dependencies before it builds), so they are done as a pair.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pair {
+    /// The held-back repo package (`audit`).
+    pub repo: String,
+    /// The AUR package that pinned it (`lib32-audit`).
+    pub aur: String,
+}
+
+/// Blocked repo upgrades whose blocker has an AUR update in `step`.
+pub fn pairs(blocked: &[crate::pacman::Notice], step: &Step) -> Vec<Pair> {
+    blocked
+        .iter()
+        .filter_map(|n| match n {
+            crate::pacman::Notice::Blocked {
+                name, required_by, ..
+            } if step.changes.iter().any(|c| &c.name == required_by) => Some(Pair {
+                repo: name.clone(),
+                aur: required_by.clone(),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 /// `--ignore a,b` for the helper, so it does not upgrade repo packages the
 /// repo step held back (a blocked upgrade, or `--ignore` on the command line)
 /// while installing the dependencies of its builds.
@@ -152,7 +180,7 @@ fn ignore_args(held: &[String]) -> Vec<String> {
 
 /// Build and install the AUR updates with the helper, in the terminal
 /// (it may ask to review PKGBUILDs). pacman's hooks record what it installs.
-pub fn upgrade(step: &Step, assume_yes: bool, held: &[String]) -> Result<()> {
+pub fn upgrade(step: &Step, assume_yes: bool, held: &[String], pairs: &[Pair]) -> Result<()> {
     let helper = step.op.get(1).cloned().unwrap_or_else(|| "paru".into());
     println!(
         "\n{} {} {}",
@@ -165,9 +193,52 @@ pub fn upgrade(step: &Step, assume_yes: bool, held: &[String]) -> Result<()> {
         ))
         .dim()
     );
-    let mut cmd = command(&helper).context("no user to run the AUR helper as")?;
-    cmd.args(["-Sua"]);
-    cmd.args(ignore_args(held));
+    // The pairs' AUR packages are left out here and done after.
+    let mut skip: Vec<String> = held.to_vec();
+    skip.extend(pairs.iter().map(|p| p.aur.clone()));
+    let rest = step
+        .changes
+        .iter()
+        .filter(|c| !skip.contains(&c.name))
+        .count();
+    if rest > 0 {
+        let mut cmd = command(&helper).context("no user to run the AUR helper as")?;
+        cmd.args(["-Sua"]);
+        cmd.args(ignore_args(&skip));
+        if assume_yes {
+            cmd.arg("--noconfirm");
+        }
+        let status = cmd
+            .status()
+            .with_context(|| format!("failed to run {helper}"))?;
+        if !status.success() {
+            bail!("{helper} -Sua exited with {status}");
+        }
+    }
+    for pair in pairs {
+        upgrade_pair(&helper, pair, assume_yes)?;
+    }
+    Ok(())
+}
+
+/// Build and install the AUR package without the version check that ties
+/// it to the old repo package, then upgrade the repo package. If the build
+/// fails, nothing is installed and the repo package stays as it was.
+fn upgrade_pair(helper: &str, pair: &Pair, assume_yes: bool) -> Result<()> {
+    let Pair { repo, aur } = pair;
+    println!(
+        "\n{} {} {}",
+        style("::").blue().bold(),
+        style(format!("{aur} (AUR) and {repo} together")).bold(),
+        style(format!(
+            "(each needs the other's new version: {aur} first, then {repo})"
+        ))
+        .dim()
+    );
+    let mut cmd = command(helper).context("no user to run the AUR helper as")?;
+    // -dd: skip the dependency check that would pull the new repo package
+    // in before the build (and fail on the installed old AUR package).
+    cmd.args(["-S", "-dd", aur]);
     if assume_yes {
         cmd.arg("--noconfirm");
     }
@@ -175,7 +246,19 @@ pub fn upgrade(step: &Step, assume_yes: bool, held: &[String]) -> Result<()> {
         .status()
         .with_context(|| format!("failed to run {helper}"))?;
     if !status.success() {
-        bail!("{helper} -Sua exited with {status}");
+        bail!("{helper} -S {aur} exited with {status}; {repo} was not upgraded");
+    }
+    let mut pacman = Command::new("pacman");
+    pacman.args(["-S", "--needed", repo]);
+    if assume_yes {
+        pacman.arg("--noconfirm");
+    }
+    let status = pacman.status().context("failed to run pacman")?;
+    if !status.success() {
+        bail!(
+            "pacman -S {repo} exited with {status}: {aur} is new but {repo} is still old, \
+             run `sudo pacman -S {repo}`"
+        );
     }
     Ok(())
 }
@@ -183,6 +266,32 @@ pub fn upgrade(step: &Step, assume_yes: bool, held: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pairs_blocked_repo_package_with_aur_update() {
+        let step = Step {
+            op: vec![AUR_OP.into(), "paru".into()],
+            targets: vec![],
+            changes: to_changes(parse_updates(
+                "lib32-audit 4.2.1-1 -> 4.2.2-1\nunisic-bin 0.8.9-1 -> 0.8.10-1\n",
+            )),
+            notices: vec![],
+        };
+        let blocked = |by: &str| crate::pacman::Notice::Blocked {
+            name: "audit".into(),
+            new: "4.2.2-1.1".into(),
+            dependency: "audit=4.2.1".into(),
+            required_by: by.into(),
+        };
+        assert_eq!(
+            pairs(&[blocked("lib32-audit")], &step),
+            vec![Pair {
+                repo: "audit".into(),
+                aur: "lib32-audit".into()
+            }]
+        );
+        assert!(pairs(&[blocked("lib32-pam")], &step).is_empty());
+    }
 
     #[test]
     fn passes_held_packages() {
