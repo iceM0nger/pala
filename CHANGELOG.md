@@ -6,6 +6,10 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
+The AUR without paru or yay, search across repos and AUR, and clean-up.
+
 ### Added
 
 - pala handles the AUR itself, no paru or yay needed: `pala -S pkg` installs
@@ -34,6 +38,20 @@ and pala uses [Semantic Versioning](https://semver.org/).
 - A repo upgrade that waits for an AUR package (`audit` with
   `lib32-audit`) goes into the same pacman transaction as the AUR build,
   instead of the earlier two-step workaround.
+- Package optional dependencies: `git` and `base-devel` (AUR builds) instead
+  of `paru` and `yay`.
+
+### Removed
+
+- pala no longer calls paru or yay, and the `aur_helper` option is gone
+  (`aur_helper = none` is still read as `aur = no`). The history hooks still
+  record paru and yay when you run them yourself.
+
+### Fixed
+
+- `pala -Syu` no longer fails in the AUR step when a repo upgrade was held
+  back (`audit 4.2.2 breaks dependency 'audit=4.2.1' required by
+  lib32-audit`): the held package now goes in with the AUR build.
 
 ## [0.3.0] - 2026-12-06
 
