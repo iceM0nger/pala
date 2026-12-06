@@ -150,7 +150,7 @@ fn notice_name(n: &pacman::Notice) -> Option<&str> {
 }
 
 /// Values given to `--ignore` / `--ignoregroup` on the command line.
-fn cli_values(op: &[String], key: &str) -> Vec<String> {
+pub fn cli_values(op: &[String], key: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut it = op.iter();
     while let Some(a) = it.next() {

@@ -413,13 +413,21 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     let all: Vec<&plan::Change> = steps.iter().flat_map(|s| &s.changes).collect();
     let downloaded = download::fetch(&all, &conf)?;
 
+    // Packages the repo step held back must stay held in the AUR step.
+    let mut held: Vec<String> = specs
+        .iter()
+        .filter(|(op, _)| is_sysupgrade(op))
+        .flat_map(|(op, _)| plan::cli_values(op, "--ignore"))
+        .collect();
+    held.sort();
+    held.dedup();
     let mut done: Vec<plan::Step> = Vec::new();
     let mut aur_done: Vec<plan::Step> = Vec::new();
     let mut failure = None;
     for step in &steps {
         // The AUR helper's own pacman runs are recorded by the hooks.
         if aur::is_aur(step) {
-            match aur::upgrade(step, opts.assume_yes) {
+            match aur::upgrade(step, opts.assume_yes, &held) {
                 Ok(()) => aur_done.push(step.clone()),
                 Err(e) => {
                     failure = Some(e);

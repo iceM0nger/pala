@@ -6,6 +6,12 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- AUR step: packages the repo step held back (a blocked upgrade such as
+  `audit`, or `--ignore`) are passed to paru/yay with `--ignore`, so the
+  helper no longer tries to upgrade them and fails.
+
 ## [0.3.0] - 2026-12-06
 
 Everything arch-update did, in pala's look.

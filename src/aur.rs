@@ -140,9 +140,19 @@ pub fn plan() -> Option<Step> {
     }
 }
 
+/// `--ignore a,b` for the helper, so it does not upgrade repo packages the
+/// repo step held back (a blocked upgrade, or `--ignore` on the command line)
+/// while installing the dependencies of its builds.
+fn ignore_args(held: &[String]) -> Vec<String> {
+    if held.is_empty() {
+        return vec![];
+    }
+    vec!["--ignore".into(), held.join(",")]
+}
+
 /// Build and install the AUR updates with the helper, in the terminal
 /// (it may ask to review PKGBUILDs). pacman's hooks record what it installs.
-pub fn upgrade(step: &Step, assume_yes: bool) -> Result<()> {
+pub fn upgrade(step: &Step, assume_yes: bool, held: &[String]) -> Result<()> {
     let helper = step.op.get(1).cloned().unwrap_or_else(|| "paru".into());
     println!(
         "\n{} {} {}",
@@ -157,6 +167,7 @@ pub fn upgrade(step: &Step, assume_yes: bool) -> Result<()> {
     );
     let mut cmd = command(&helper).context("no user to run the AUR helper as")?;
     cmd.args(["-Sua"]);
+    cmd.args(ignore_args(held));
     if assume_yes {
         cmd.arg("--noconfirm");
     }
@@ -172,6 +183,15 @@ pub fn upgrade(step: &Step, assume_yes: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn passes_held_packages() {
+        assert!(ignore_args(&[]).is_empty());
+        assert_eq!(
+            ignore_args(&["audit".into(), "linux".into()]),
+            vec!["--ignore".to_string(), "audit,linux".to_string()]
+        );
+    }
 
     #[test]
     fn parses_update_lists() {
