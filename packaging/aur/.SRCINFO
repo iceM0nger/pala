@@ -1,6 +1,6 @@
 pkgbase = pala-pacman
 	pkgdesc = A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo
-	pkgver = 0.2.2
+	pkgver = 0.3.0
 	pkgrel = 1
 	url = https://github.com/iceM0nger/pala
 	arch = x86_64
@@ -10,6 +10,7 @@ pkgbase = pala-pacman
 	optdepends = libnotify: desktop notifications (notify-send)
 	optdepends = paru: AUR updates in pala -Syu
 	optdepends = yay: AUR updates in pala -Syu
+	optdepends = flatpak: Flatpak updates in pala -Syu
 	depends = pacman
 	depends = sudo
 	depends = coreutils
@@ -19,7 +20,7 @@ pkgbase = pala-pacman
 	options = !lto
 	options = !debug
 	backup = etc/pala.conf
-	source = pala-pacman-0.2.2.tar.gz::https://github.com/iceM0nger/pala/archive/refs/tags/v0.2.2.tar.gz
-	sha256sums = 389eeead855a714789f5fe7ad7fb3bacd8d3d974dcf12e97568bc5253c10f767
+	source = pala-pacman-0.3.0.tar.gz::https://github.com/iceM0nger/pala/archive/refs/tags/v0.3.0.tar.gz
+	sha256sums = 9dccd9d5706ae892b0b4b64ebd5f84b8ce33d199f45cabe319d5f6a7fdc49692
 
 pkgname = pala-pacman
