@@ -1,6 +1,7 @@
 mod after;
 mod aur;
 mod aurbuild;
+mod clean;
 mod compat;
 mod conf;
 mod download;
@@ -96,6 +97,11 @@ enum Cmd {
     Notice,
     /// Config backups made before merging .pacnew files, and how to restore
     Backups,
+    /// Remove orphan packages, unused Flatpak runtimes and old cached packages
+    Clean {
+        #[command(flatten)]
+        opts: TxOpts,
+    },
     /// pacdiff helper: your file on the left, the new one on the right
     /// (`sudo DIFFPROG="pala diffprog" pacdiff`)
     #[command(hide = true)]
@@ -174,9 +180,10 @@ fn run() -> Result<()> {
     }
     let cli = Cli::parse();
     let needs_root = match &cli.cmd {
-        Cmd::Install { opts, .. } | Cmd::Remove { opts, .. } | Cmd::Upgrade { opts, .. } => {
-            !opts.dry_run
-        }
+        Cmd::Install { opts, .. }
+        | Cmd::Remove { opts, .. }
+        | Cmd::Upgrade { opts, .. }
+        | Cmd::Clean { opts } => !opts.dry_run,
         Cmd::History {
             action: Some(HistCmd::Undo { opts, .. }),
         } => !opts.dry_run,
@@ -238,6 +245,7 @@ fn run() -> Result<()> {
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
         Cmd::Backups => merge::list(),
+        Cmd::Clean { opts } => cleanup(opts, true),
         Cmd::NotifyPopup { title, body } => notify::popup(&title, &body),
         Cmd::Notifier { action } => match action.unwrap_or(NotifierCmd::Status) {
             NotifierCmd::Status => notify::status(),
@@ -473,6 +481,9 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     if steps.is_empty() {
         ui::print_plan(&[], &notices);
         println!("\n{} Nothing to do.", style("::").blue().bold());
+        if sysupgrade && !opts.dry_run && settings::settings().cleanup {
+            cleanup(opts, false)?;
+        }
         return Ok(());
     }
 
@@ -543,6 +554,29 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     ui::print_summary(start.elapsed(), downloaded, &all_done);
     if all_done.iter().any(|s| !s.is_remove()) {
         after::report(!opts.assume_yes && std::io::IsTerminal::is_terminal(&std::io::stdin()));
+    }
+    if sysupgrade && settings::settings().cleanup {
+        cleanup(opts, false)?;
+    }
+    Ok(())
+}
+
+/// Orphans, unused Flatpak runtimes and old cached packages: after -Syu
+/// (only asks, never removes with -y there), or `pala clean`.
+fn cleanup(opts: TxOpts, explicit: bool) -> Result<()> {
+    let conf = PacConf::load()?;
+    let interactive =
+        !opts.dry_run && !opts.assume_yes && std::io::IsTerminal::is_terminal(&std::io::stdin());
+    let auto = explicit && opts.assume_yes && !opts.dry_run;
+    let orphans = clean::run(&conf, interactive, auto, explicit)?;
+    if !orphans.is_empty() {
+        let label = format!("-Rns {}", orphans.join(" "));
+        // Already asked: show the plan and go.
+        let opts = TxOpts {
+            assume_yes: true,
+            ..opts
+        };
+        transaction(&label, vec![(vec!["-Rns".into()], orphans)], opts)?;
     }
     Ok(())
 }

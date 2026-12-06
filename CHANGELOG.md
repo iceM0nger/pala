@@ -20,6 +20,12 @@ and pala uses [Semantic Versioning](https://semver.org/).
   turns the AUR off).
 - `pala -Ss` searches the repos and the AUR together; every result shows
   where it is (`extra/…`, `aur/…`), AUR ones with votes and popularity.
+- Clean-up after `pala -Syu`, like arch-update: orphan packages (removed
+  with `-Rns` in a pala transaction), unused Flatpak runtimes, and cached
+  packages that are not installed or older than the installed version
+  beyond `cache_keep` (default 1). Each is listed and asked for; `pala clean`
+  does it any time (`-y` without asking, `--dry-run` only lists). Option
+  `cleanup = yes|no`.
 - Flatpak updates run behind pala's progress bar with its install lines
   instead of flatpak's own output (shown only when it fails).
 

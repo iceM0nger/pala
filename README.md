@@ -48,6 +48,10 @@ Built for Arch Linux and CachyOS.
   risky, how to restore; full guide in `/usr/share/doc/pala/MERGING.md`); services still running old
   code can be restarted with one key (never the display manager or anything
   that would end your session); a reboot notice when the kernel was replaced.
+- **Clean-up after the upgrade**: orphan packages, unused Flatpak runtimes,
+  and cached packages that are not installed or older than the installed
+  version (one old version is kept for downgrades), each listed and asked
+  for; `pala clean` any time.
 - **Update notifier**: hourly checks with a notification that stays until you
   close it, reminders while updates wait, and a line in every new terminal.
 - **Live repo sync**: every repo listed as ✓ up to date or ↓ updated.
@@ -112,6 +116,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala check` | look for repo, AUR, Flatpak and news updates, install nothing |
 | `pala notifier enable` | check every hour and notify (as your user, no sudo) |
 | `pala notice` | one-line reminder for your shell (see below) |
+| `pala clean` | remove orphans, unused Flatpak runtimes and old cached packages (asks first) |
 | `pala backups` | config backups made before merging .pacnew files, and how to restore |
 | `pala hook` | are the history hooks installed? |
 | `sudo pala hook install` / `uninstall` | add / remove the hooks by hand |
@@ -174,6 +179,8 @@ number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
 ```ini
 [options]
 aur           = yes    # AUR install, updates and search
+cleanup       = yes    # after -Syu: orphans, unused Flatpaks, old cache
+cache_keep    = 1      # old versions kept in the cache
 flatpak       = yes    # Flatpak updates too
 news          = yes    # Arch News before -Syu
 after_upgrade = yes    # .pacnew, services, reboot

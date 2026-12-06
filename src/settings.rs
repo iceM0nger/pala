@@ -7,6 +7,8 @@
 //! news          = yes     # show new Arch News before -Syu
 //! after_upgrade = yes     # .pacnew files, services to restart, reboot
 //! remind_hours  = 3       # notifier: remind again after this long
+//! cleanup       = yes     # after -Syu: orphans, unused Flatpaks, old cache
+//! cache_keep    = 1       # old versions of installed packages to keep
 //! terminal      = auto    # opened when the notification is clicked
 //! ```
 use std::sync::OnceLock;
@@ -19,6 +21,8 @@ pub struct Settings {
     pub news: bool,
     pub after_upgrade: bool,
     pub remind_hours: u64,
+    pub cleanup: bool,
+    pub cache_keep: usize,
     /// "auto" or a terminal command (`konsole`, `wezterm start --` ...).
     pub terminal: String,
 }
@@ -31,6 +35,8 @@ impl Default for Settings {
             news: true,
             after_upgrade: true,
             remind_hours: 3,
+            cleanup: true,
+            cache_keep: 1,
             terminal: "auto".into(),
         }
     }
@@ -112,6 +118,14 @@ impl Settings {
                 "after_upgrade" => match yes_no(&value) {
                     Some(b) => self.after_upgrade = b,
                     None => bad(&mut warnings),
+                },
+                "cleanup" => match yes_no(&value) {
+                    Some(b) => self.cleanup = b,
+                    None => bad(&mut warnings),
+                },
+                "cache_keep" => match value.parse::<usize>() {
+                    Ok(n) => self.cache_keep = n,
+                    _ => bad(&mut warnings),
                 },
                 "remind_hours" => match value.parse::<u64>() {
                     Ok(h) if h > 0 => self.remind_hours = h,

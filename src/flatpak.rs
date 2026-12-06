@@ -292,9 +292,91 @@ pub fn upgrade(step: &Step) -> Result<()> {
     Ok(())
 }
 
+/// Runtimes no installed app uses, from the list `flatpak uninstall
+/// --unused` prints before it asks (answered with no).
+pub fn parse_unused(out: &str) -> Vec<String> {
+    out.lines()
+        .filter_map(|l| {
+            let mut f = l.split_whitespace();
+            let num = f.next()?;
+            let id = f.next()?;
+            let n = num.strip_suffix('.')?;
+            (n.parse::<u32>().is_ok() && id.contains('.')).then(|| id.to_string())
+        })
+        .collect()
+}
+
+pub fn unused() -> Vec<String> {
+    let mut out = Vec::new();
+    for (install, label) in [(Install::System, ""), (Install::User, " (user)")] {
+        let Some(mut cmd) = command(install) else {
+            continue;
+        };
+        let Ok(mut child) = cmd
+            .args(["uninstall", "--unused"])
+            .env("LC_ALL", "C")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            continue;
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            let _ = stdin.write_all(b"n\n");
+        }
+        if let Ok(o) = child.wait_with_output() {
+            out.extend(
+                parse_unused(&String::from_utf8_lossy(&o.stdout))
+                    .into_iter()
+                    .map(|id| format!("{id}{label}")),
+            );
+        }
+    }
+    out
+}
+
+pub fn remove_unused() -> Result<()> {
+    for install in [Install::System, Install::User] {
+        let Some(mut cmd) = command(install) else {
+            continue;
+        };
+        let out = cmd
+            .args(["uninstall", "--unused", "--noninteractive", "-y"])
+            .env("LC_ALL", "C")
+            .stdin(Stdio::null())
+            .output()
+            .context("failed to run flatpak")?;
+        if !out.status.success() {
+            bail!(
+                "flatpak {} uninstall --unused failed: {}",
+                install.flag(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            );
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_unused_runtimes() {
+        let out = "These runtimes in installation 'system' are not used:\n\n\
+                   \x20       ID                                            Branch  Op\n\
+                   \x201.     org.freedesktop.Platform.GL.nvidia-580-95-05  1.4     r\n\
+                   \x202.     org.kde.Platform                              6.8     r\n";
+        assert_eq!(
+            parse_unused(out),
+            vec![
+                "org.freedesktop.Platform.GL.nvidia-580-95-05",
+                "org.kde.Platform"
+            ]
+        );
+    }
 
     #[test]
     fn parses_flatpak_rows() {
