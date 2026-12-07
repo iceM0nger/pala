@@ -6,6 +6,12 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `pala -Rns` (and the orphan removal after `-Syu`) failed with "'--nosave'
+  and '--print' may not be used together": the plan is now made without
+  `--nosave`; the removal itself still uses it.
+
 ## [0.4.1] - 2026-12-07
 
 ### Fixed

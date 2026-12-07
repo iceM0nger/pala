@@ -62,8 +62,23 @@ impl Step {
     }
 }
 
+/// The op for `--print`: pacman refuses `--nosave` (`-Rn`) there, and it
+/// does not change what gets removed, only whether config files are kept.
+pub fn print_op(op: &[String]) -> Vec<String> {
+    op.iter()
+        .filter(|a| *a != "--nosave")
+        .map(|a| {
+            if a.starts_with("-R") {
+                a.replace('n', "")
+            } else {
+                a.clone()
+            }
+        })
+        .collect()
+}
+
 pub fn plan_step(conf: &PacConf, op: Vec<String>, targets: Vec<String>) -> Result<Step> {
-    let mut args = op.clone();
+    let mut args = print_op(&op);
     args.extend(["--noconfirm", "--print", "--print-format", PRINT_FORMAT].map(String::from));
     args.push("--".into());
     args.extend(targets.iter().cloned());
@@ -278,5 +293,19 @@ fn fill_sizes(step: &mut Step) {
     for c in &mut step.changes {
         c.isize_old = old.get(&c.name).copied().unwrap_or(0);
         c.isize_new = new.get(&c.name).copied().unwrap_or(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn print_op_drops_nosave() {
+        let v = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        assert_eq!(print_op(&v("-Rns")), v("-Rs"));
+        assert_eq!(print_op(&v("-R --nosave --recursive")), v("-R --recursive"));
+        assert_eq!(print_op(&v("-Rn")), v("-R"));
+        assert_eq!(print_op(&v("-S --needed")), v("-S --needed"));
     }
 }
