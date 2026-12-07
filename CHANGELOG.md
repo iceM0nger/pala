@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-07
+
 ### Fixed
 
 - AUR builds run makepkg with the environment of the terminal you started

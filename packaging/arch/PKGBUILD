@@ -3,7 +3,7 @@
 # Build and install from this checkout:
 #   cd packaging/arch && makepkg -si
 pkgname=pala
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
 arch=('x86_64')
