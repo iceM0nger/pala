@@ -8,9 +8,13 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- AUR builds run makepkg in your login environment: sudo's reset PATH left
-  out `/usr/bin/core_perl`, so builds needing `pod2man` (lib32-pcsclite)
-  failed where paru and yay work.
+- AUR builds run makepkg with the environment of the terminal you started
+  pala from (PATH, MAKEFLAGS …), as paru and yay do: pala saves it before
+  re-running itself through sudo, in a file only you can read, removed when
+  pala ends. sudo's reset PATH left out `/usr/bin/core_perl`, so builds
+  needing `pod2man` (lib32-pcsclite) failed.
+- A build that fails on a missing program names the package that has it
+  (`pod2man is missing: it comes with perl`).
 - One failed AUR build no longer throws away the others: packages that
   built are still installed, builds that need the failed one are skipped,
   and pala names what was not built at the end.

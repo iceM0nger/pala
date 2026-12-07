@@ -233,24 +233,154 @@ fn shorten(line: &str, max: usize) -> String {
     }
 }
 
+/// Carries the terminal's environment file to the root pala (see
+/// `save_user_env`).
+pub const USER_ENV: &str = "PALA_USER_ENV";
+
+fn shell_quote(v: &str) -> String {
+    format!("'{}'", v.replace('\'', r"'\''"))
+}
+
+fn is_name(k: &str) -> bool {
+    let mut c = k.chars();
+    c.next()
+        .is_some_and(|f| f.is_ascii_alphabetic() || f == '_')
+        && c.all(|x| x.is_ascii_alphanumeric() || x == '_')
+}
+
+/// The environment as `export K='v'` lines, without what bash keeps
+/// read-only or what belongs to sudo and pala itself.
+pub fn env_script(vars: impl IntoIterator<Item = (String, String)>) -> String {
+    const SKIP: &[&str] = &[
+        "_",
+        "SHELLOPTS",
+        "BASHOPTS",
+        "BASH_VERSINFO",
+        "EUID",
+        "UID",
+        "PPID",
+        "BASHPID",
+    ];
+    vars.into_iter()
+        .filter(|(k, _)| is_name(k) && !SKIP.contains(&k.as_str()))
+        .filter(|(k, _)| !k.starts_with("SUDO_") && !k.starts_with("PALA_"))
+        .map(|(k, v)| format!("export {k}={}\n", shell_quote(&v)))
+        .collect()
+}
+
+/// Before pala re-runs itself through sudo (which drops the environment),
+/// save the terminal's environment for the AUR builds, so makepkg sees what
+/// it sees when you run it yourself (or through paru/yay). Readable only by
+/// you; removed when pala ends.
+pub fn save_user_env() -> Option<PathBuf> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(std::env::temp_dir);
+    let path = dir.join(format!("pala-env-{}", std::process::id()));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .ok()?;
+    f.write_all(env_script(std::env::vars()).as_bytes()).ok()?;
+    Some(path)
+}
+
+/// Remove the saved environment (run by the root pala at the end).
+pub fn drop_user_env() {
+    if let Some(p) = std::env::var_os(USER_ENV) {
+        let p = PathBuf::from(p);
+        if p.file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("pala-env-"))
+        {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
 /// makepkg as the user, in `dir`, in a login environment: sudo resets PATH,
 /// and builds need what /etc/profile adds to it (`/usr/bin/core_perl` for
 /// pod2man, for example), as they have when you run makepkg yourself.
 fn makepkg(dir: &Path, args: &[&str]) -> Result<Command> {
-    let mut c = as_user("bash")?;
-    c.args([
-        "-lc",
-        // Arch's perl scripts dirs too, in case the profile skipped them.
-        r#"for d in /usr/bin/site_perl /usr/bin/vendor_perl /usr/bin/core_perl; do
+    // Arch's perl script dirs (pod2man ...), in case nothing added them.
+    const PERL: &str = r#"for d in /usr/bin/site_perl /usr/bin/vendor_perl /usr/bin/core_perl; do
              [ -d "$d" ] && case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
            done
-           export PATH
-           cd "$1" && shift && exec makepkg "$@""#,
-        "pala-makepkg",
-    ])
-    .arg(dir)
-    .args(args);
+           export PATH"#;
+    let mut c = as_user("bash")?;
+    let saved = std::env::var_os(USER_ENV)
+        .map(PathBuf::from)
+        .filter(|p| p.is_file());
+    match saved {
+        // The environment of the terminal pala was started from.
+        Some(file) => c
+            .args([
+                "--noprofile",
+                "--norc",
+                "-c",
+                &format!(
+                    r#"set -a; . "$1"; set +a
+           {PERL}
+           cd "$2" && shift 2 && exec makepkg "$@""#
+                ),
+                "pala-makepkg",
+            ])
+            .arg(file),
+        // No saved environment (pala started as root): a login shell.
+        None => c.args([
+            "-lc",
+            &format!(
+                r#"{PERL}
+           cd "$1" && shift && exec makepkg "$@""#
+            ),
+            "pala-makepkg",
+        ]),
+    };
+    c.arg(dir).args(args);
     Ok(c)
+}
+
+/// Programs a failed build could not find, from its last lines:
+/// meson's `Program or command 'pod2man' not found`, a shell's
+/// `pod2man: command not found` or `command not found: pod2man`.
+pub fn missing_programs(lines: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for l in lines {
+        let found = l
+            .split("Program or command '")
+            .nth(1)
+            .and_then(|r| r.split('\'').next())
+            .or_else(|| l.split("command not found: ").nth(1).map(str::trim))
+            .or_else(|| {
+                l.strip_suffix(": command not found")
+                    .and_then(|r| r.rsplit([' ', ':']).next())
+            });
+        if let Some(p) = found
+            .map(str::trim)
+            .filter(|p| !p.is_empty() && !p.contains(' '))
+            && !out.iter().any(|o| o == p)
+        {
+            out.push(p.to_string());
+        }
+    }
+    out
+}
+
+/// The repo package with a program of that name: `pacman -Fq`.
+fn package_with(program: &str) -> Option<String> {
+    let out = crate::pacman::command()
+        .args(["-Fq", "--", &format!("/usr/bin/{program}")])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let first = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()?
+        .to_string();
+    Some(first.rsplit('/').next().unwrap_or(&first).to_string())
 }
 
 /// makepkg as the user, with a spinner showing its last line. Returns the
@@ -332,6 +462,20 @@ fn build(b: &Build) -> Result<Vec<String>> {
     if !status.success() {
         for l in &tail {
             println!("   {}", style(l).dim());
+        }
+        let tail_lines: Vec<String> = tail.iter().cloned().collect();
+        for program in missing_programs(&tail_lines) {
+            let hint = match package_with(&program) {
+                Some(pkg) => format!(
+                    "{program} is missing: it comes with {pkg} (sudo pacman -S {pkg}), \
+                     then run pala again"
+                ),
+                None => format!(
+                    "{program} is missing: find its package with pacman -F {program} \
+                     (after sudo pacman -Fy)"
+                ),
+            };
+            println!("   {} {hint}", style("hint:").cyan().bold());
         }
         if let Some(key) = tail.iter().find_map(|l| {
             l.split("unknown public key ")
@@ -496,6 +640,35 @@ pub fn build_all(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_missing_programs() {
+        let lines: Vec<String> = [
+            "PCSC/meson.build:253:2: ERROR: Program or command 'pod2man' not found or not executable",
+            "./configure: line 12: autoreconf: command not found",
+            "zsh: command not found: yasm",
+            "nothing here",
+            "ERROR: Program or command 'pod2man' not found or not executable",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(
+            missing_programs(&lines),
+            vec!["pod2man", "autoreconf", "yasm"]
+        );
+    }
+
+    #[test]
+    fn saves_environment_as_shell() {
+        let s = env_script([
+            ("PATH".to_string(), "/usr/bin:/x y".to_string()),
+            ("Q".to_string(), "it's".to_string()),
+            ("SHELLOPTS".to_string(), "x".to_string()),
+            ("SUDO_USER".to_string(), "me".to_string()),
+            ("BAD-NAME".to_string(), "x".to_string()),
+        ]);
+        assert_eq!(s, "export PATH='/usr/bin:/x y'\nexport Q='it'\\''s'\n");
+    }
 
     #[test]
     fn shortens_build_lines() {

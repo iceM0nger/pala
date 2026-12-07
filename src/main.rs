@@ -167,7 +167,9 @@ fn main() {
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
-    if let Err(e) = run() {
+    let result = run();
+    aurbuild::drop_user_env();
+    if let Err(e) = result {
         eprintln!("{} {e:#}", style("error:").red().bold());
         std::process::exit(1);
     }
@@ -589,10 +591,13 @@ fn ensure_root() -> Result<()> {
     }
     use std::os::unix::process::CommandExt;
     let exe = std::env::current_exe().context("cannot find the pala binary")?;
-    let err = std::process::Command::new("sudo")
-        .arg("--")
-        .arg(exe)
-        .args(std::env::args_os().skip(1))
-        .exec();
+    let mut cmd = std::process::Command::new("sudo");
+    cmd.arg("--");
+    // sudo drops the environment: keep it for AUR builds (see aurbuild).
+    if let Some(saved) = aurbuild::save_user_env() {
+        cmd.arg("env")
+            .arg(format!("{}={}", aurbuild::USER_ENV, saved.display()));
+    }
+    let err = cmd.arg(exe).args(std::env::args_os().skip(1)).exec();
     Err(err).context("failed to re-run with sudo")
 }
