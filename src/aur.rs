@@ -343,6 +343,8 @@ pub struct Build {
     pub version: String,
     /// Another build needs it installed first.
     pub needed_by_later: bool,
+    /// The builds (pkgbases) it needs installed first.
+    pub needs: Vec<String>,
 }
 
 /// What an AUR transaction does.
@@ -540,6 +542,7 @@ fn build_order(
             pkgs: vec![],
             version: p.version.clone(),
             needed_by_later: false,
+            needs: vec![],
         });
         b.pkgs.push(p.name.clone());
     }
@@ -554,6 +557,11 @@ fn build_order(
                     dep.needed_by_later = true;
                 }
             }
+        }
+    }
+    for (base, deps) in &needs {
+        if let Some(b) = builds.get_mut(base) {
+            b.needs = deps.iter().cloned().collect();
         }
     }
     let mut order = Vec::new();
@@ -678,6 +686,7 @@ mod tests {
         assert_eq!(order[0].pkgs, vec!["libx", "libx-extra"]);
         assert!(order[0].needed_by_later && order[1].needed_by_later);
         assert!(!order[2].needed_by_later);
+        assert_eq!(order[2].needs, vec!["libx-split", "tool"]);
 
         let circle: BTreeMap<String, BTreeSet<String>> = [
             ("app".to_string(), set(&["tool"])),

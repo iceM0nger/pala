@@ -233,6 +233,26 @@ fn shorten(line: &str, max: usize) -> String {
     }
 }
 
+/// makepkg as the user, in `dir`, in a login environment: sudo resets PATH,
+/// and builds need what /etc/profile adds to it (`/usr/bin/core_perl` for
+/// pod2man, for example), as they have when you run makepkg yourself.
+fn makepkg(dir: &Path, args: &[&str]) -> Result<Command> {
+    let mut c = as_user("bash")?;
+    c.args([
+        "-lc",
+        // Arch's perl scripts dirs too, in case the profile skipped them.
+        r#"for d in /usr/bin/site_perl /usr/bin/vendor_perl /usr/bin/core_perl; do
+             [ -d "$d" ] && case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
+           done
+           export PATH
+           cd "$1" && shift && exec makepkg "$@""#,
+        "pala-makepkg",
+    ])
+    .arg(dir)
+    .args(args);
+    Ok(c)
+}
+
 /// makepkg as the user, with a spinner showing its last line. Returns the
 /// package files to install.
 fn build(b: &Build) -> Result<Vec<String>> {
@@ -249,23 +269,24 @@ fn build(b: &Build) -> Result<Vec<String>> {
     );
     let start = Instant::now();
     let sp = crate::ui::spinner(&format!("Building {}...", b.base));
-    let mut child = as_user("makepkg")?
-        .current_dir(&dir)
-        // -d: pala installed the dependencies itself; some (a newer repo
-        // package the old installed one blocks) only go in with the result.
-        .args([
+    // -d: pala installed the dependencies itself; some (a newer repo
+    // package the old installed one blocks) only go in with the result.
+    let mut child = makepkg(
+        &dir,
+        &[
             "-f",
             "-C",
             "-d",
             "--noconfirm",
             "--noprogressbar",
             "--nocolor",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("failed to run makepkg")?;
+        ],
+    )?
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .context("failed to run makepkg")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     for pipe in [
         child
@@ -328,9 +349,7 @@ fn build(b: &Build) -> Result<Vec<String>> {
             log_path.display()
         );
     }
-    let out = as_user("makepkg")?
-        .current_dir(&dir)
-        .arg("--packagelist")
+    let out = makepkg(&dir, &["--packagelist"])?
         .stderr(Stdio::null())
         .output()
         .context("failed to run makepkg --packagelist")?;
@@ -399,11 +418,32 @@ pub fn build_all(
 ) -> (Vec<Step>, Option<anyhow::Error>) {
     let mut done = Vec::new();
     let mut files = Vec::new();
+    // A failed build does not stop the others: what does not need it is
+    // still built and installed.
+    let mut failed: Vec<String> = Vec::new();
     println!();
     for b in &plan.builds {
+        if let Some(dep) = b.needs.iter().find(|d| failed.contains(d)) {
+            println!(
+                "{} {} {}",
+                style("✗").red().bold(),
+                style(&b.base).bold(),
+                style(format!("skipped: it needs {dep}, which failed")).dim()
+            );
+            failed.push(b.base.clone());
+            continue;
+        }
         let built = match build(b) {
             Ok(f) => f,
-            Err(e) => return (done, Some(e)),
+            Err(e) => {
+                println!(
+                    "{} {}",
+                    style("✗").red().bold(),
+                    style(format!("{e:#}")).red()
+                );
+                failed.push(b.base.clone());
+                continue;
+            }
         };
         if b.needed_by_later {
             match install(conf, built, assume_yes) {
@@ -414,9 +454,13 @@ pub fn build_all(
             files.extend(built);
         }
     }
-    match with_files(plan, conf) {
-        Ok(w) => files.extend(w),
-        Err(e) => return (done, Some(e)),
+    // Repo packages that go in with the AUR ones: only when every build
+    // worked (installed alone, they would break the old AUR package).
+    if failed.is_empty() {
+        match with_files(plan, conf) {
+            Ok(w) => files.extend(w),
+            Err(e) => return (done, Some(e)),
+        }
     }
     if !files.is_empty() {
         match install(conf, files, assume_yes) {
@@ -436,10 +480,17 @@ pub fn build_all(
             .args(["-D", "--asdeps", "--"])
             .args(&deps)
             .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .env(crate::hook::OWN_TX, "1")
             .status();
     }
-    (done, None)
+    let err = (!failed.is_empty()).then(|| {
+        anyhow::anyhow!(
+            "not built: {} (the rest is installed); fix the cause and run pala -Syu again",
+            failed.join(", ")
+        )
+    });
+    (done, err)
 }
 
 #[cfg(test)]
