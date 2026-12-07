@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-07
+
 ### Fixed
 
 - `pala -Rns` (and the orphan removal after `-Syu`) failed with "'--nosave'
