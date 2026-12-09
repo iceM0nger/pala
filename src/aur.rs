@@ -296,6 +296,56 @@ pub fn updates(held: &[String]) -> Result<Vec<(String, String, String)>> {
     Ok(out)
 }
 
+/// `-Qua` as paru and yay have it (pacman has no `-a`): `-Qua`, `-Qau`,
+/// `-Quaq`, `-Qu -a`, `--query --upgrades --aur` ... with no targets.
+/// Returns whether to print names only (`q`).
+pub fn qua_args(raw: &[String]) -> Option<bool> {
+    let mut flags = String::new();
+    for a in raw {
+        match a.as_str() {
+            "--query" => flags.push('Q'),
+            "--upgrades" => flags.push('u'),
+            "--aur" | "--foreign" => flags.push('a'),
+            "--quiet" => flags.push('q'),
+            _ if a.starts_with('-') && !a.starts_with("--") => flags.push_str(&a[1..]),
+            _ => return None,
+        }
+    }
+    let ok = flags.contains('Q')
+        && flags.contains('u')
+        && flags.contains('a')
+        && flags.chars().all(|c| "Quaq".contains(c));
+    ok.then(|| flags.contains('q'))
+}
+
+/// `pala -Qua`: pending AUR updates, `name old -> new` (names only with
+/// `q`), exit status 1 when there are none, like `pacman -Qu`.
+pub fn print_updates(quiet: bool) -> Result<()> {
+    let updates = updates(&[])?;
+    for (name, old, new) in &updates {
+        if quiet {
+            println!("{name}");
+        } else {
+            let th = crate::theme::theme();
+            println!(
+                "{} {} {} {}",
+                th.name.paint(name, true),
+                th.old_version.paint(old, false),
+                th.arrow.paint("->", false),
+                if new == LATEST_COMMIT {
+                    th.new_version.paint(new, false)
+                } else {
+                    crate::ui::version_field_text(old, new)
+                }
+            );
+        }
+    }
+    if updates.is_empty() {
+        std::process::exit(1);
+    }
+    Ok(())
+}
+
 /// The package name in a dependency: `audit=4.2.2` -> `audit`.
 pub fn dep_name(dep: &str) -> &str {
     dep.split(['<', '>', '=']).next().unwrap_or(dep)
@@ -643,6 +693,20 @@ mod tests {
         assert_eq!(version_commit("3.34.1.r335.g67f8327-1"), Some("67f8327"));
         assert_eq!(version_commit("r843.ea6b9f1-1.1"), None);
         assert_eq!(version_commit("1.2.3-1"), None);
+    }
+
+    #[test]
+    fn recognizes_qua() {
+        let v = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        assert_eq!(qua_args(&v("-Qua")), Some(false));
+        assert_eq!(qua_args(&v("-Qau")), Some(false));
+        assert_eq!(qua_args(&v("-Quaq")), Some(true));
+        assert_eq!(qua_args(&v("-Qu -a")), Some(false));
+        assert_eq!(qua_args(&v("--query --upgrades --aur --quiet")), Some(true));
+        assert_eq!(qua_args(&v("-Qu")), None);
+        assert_eq!(qua_args(&v("-Qua foo")), None);
+        assert_eq!(qua_args(&v("-Qia")), None);
+        assert_eq!(qua_args(&v("-Sua")), None);
     }
 
     #[test]

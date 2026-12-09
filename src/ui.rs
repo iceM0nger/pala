@@ -219,6 +219,15 @@ fn version_field(old: &str, new: &str) -> Field {
     }
 }
 
+/// The new version with its changed part in `version_diff`, as text.
+pub fn version_field_text(old: &str, new: &str) -> String {
+    let f = version_field(old, new);
+    match f.paint {
+        Some(p) => p.paint(&f.text, f.bold),
+        None => f.text,
+    }
+}
+
 /// One line of the install log, Nala style:
 /// `Upgrading:    libffi (3.8.3-1.1) over (3.8.2-1.1)`.
 pub fn install_line(verb: &str, name: &str, old: Option<&str>, new: Option<&str>) -> String {

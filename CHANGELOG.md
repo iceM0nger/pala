@@ -6,6 +6,11 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `pala -Qua` lists pending AUR updates (`name old -> new`, `-Quaq` for
+  names only), so scripts written for paru and yay work. Plain in pipes;
+  exits 1 when there are none, like `pacman -Qu`.
+
 ## [0.4.2] - 2026-12-07
 
 ### Fixed

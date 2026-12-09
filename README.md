@@ -120,6 +120,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala -U ./pkg.pkg.tar.zst` | install a local package |
 | `pala -S spotify` | install from the AUR (when no repo has it) |
 | `pala -Ss vim` | search the repos and the AUR; each result shows where it is |
+| `pala -Qua` | list pending AUR updates, `name old -> new` (`-Quaq`: names only), as paru and yay do |
 | `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
 | `pala history` | list past transactions |
 | `pala history info 3` | what transaction 3 changed |

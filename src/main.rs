@@ -280,6 +280,9 @@ fn run_pacman_style(raw: &[String]) -> Result<()> {
     if let Some((terms, quiet)) = search::args(raw) {
         return search::run(&terms, quiet);
     }
+    if let Some(quiet) = aur::qua_args(raw) {
+        return aur::print_updates(quiet);
+    }
     match compat::parse(raw) {
         compat::Mode::Passthrough { args, needs_root } => passthrough(&args, needs_root),
         compat::Mode::Refresh { level, extra } => {
