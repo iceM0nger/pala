@@ -14,6 +14,7 @@
 //! terminal      = auto    # opened when the notification is clicked
 //! popup         = never   # show the run's whole output in a zenity window:
 //!                         # never, errors (only when it failed) or always
+//! window_theme  = dark    # that window: dark, light or system
 //! ```
 use std::sync::OnceLock;
 
@@ -23,6 +24,15 @@ pub enum Popup {
     Never,
     Errors,
     Always,
+}
+
+/// Colors of the zenity log window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum WindowTheme {
+    Dark,
+    Light,
+    /// Whatever the desktop's GTK settings say.
+    System,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +54,7 @@ pub struct Settings {
     /// "auto" or a terminal command (`konsole`, `wezterm start --` ...).
     pub terminal: String,
     pub popup: Popup,
+    pub window_theme: WindowTheme,
 }
 
 impl Default for Settings {
@@ -60,6 +71,7 @@ impl Default for Settings {
             cache_keep: 1,
             terminal: "auto".into(),
             popup: Popup::Never,
+            window_theme: WindowTheme::Dark,
         }
     }
 }
@@ -159,6 +171,12 @@ impl Settings {
                     "always" | "yes" | "on" => self.popup = Popup::Always,
                     _ => bad(&mut warnings),
                 },
+                "window_theme" => match value.as_str() {
+                    "dark" => self.window_theme = WindowTheme::Dark,
+                    "light" => self.window_theme = WindowTheme::Light,
+                    "system" | "auto" => self.window_theme = WindowTheme::System,
+                    _ => bad(&mut warnings),
+                },
                 "cache_keep" => match value.parse::<usize>() {
                     Ok(n) => self.cache_keep = n,
                     _ => bad(&mut warnings),
@@ -210,5 +228,8 @@ mod tests {
         assert_eq!(s.popup, Popup::Always);
         s.apply("[options]\npopup = errors\n");
         assert_eq!(s.popup, Popup::Errors);
+        assert_eq!(s.window_theme, WindowTheme::Dark);
+        s.apply("[options]\nwindow_theme = system\n");
+        assert_eq!(s.window_theme, WindowTheme::System);
     }
 }

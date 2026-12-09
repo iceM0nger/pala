@@ -210,10 +210,26 @@ pub fn window(file: &Path, title: &str, wait: bool) -> Result<()> {
     if !crate::exec::which("zenity") {
         bail!("zenity is not installed (sudo pacman -S zenity)");
     }
+    // `window_theme`: GTK 3 reads GTK_THEME, zenity 4 (libadwaita) the
+    // color scheme variable; "system" leaves both to the desktop.
+    let theme: &[(&str, &str)] = match crate::settings::settings().window_theme {
+        crate::settings::WindowTheme::Dark => &[
+            ("GTK_THEME", "Adwaita:dark"),
+            ("ADW_DEBUG_COLOR_SCHEME", "prefer-dark"),
+        ],
+        crate::settings::WindowTheme::Light => &[
+            ("GTK_THEME", "Adwaita"),
+            ("ADW_DEBUG_COLOR_SCHEME", "prefer-light"),
+        ],
+        crate::settings::WindowTheme::System => &[],
+    };
     let mut cmd = match std::env::var("SUDO_USER").ok().filter(|u| u != "root") {
         Some(user) if is_root() => {
             let mut c = Command::new("sudo");
             c.args(["-u", &user, "--", "env"]);
+            for (k, v) in theme {
+                c.arg(format!("{k}={v}"));
+            }
             for key in [
                 "DISPLAY",
                 "WAYLAND_DISPLAY",
@@ -230,7 +246,11 @@ pub fn window(file: &Path, title: &str, wait: bool) -> Result<()> {
             c.arg("zenity");
             c
         }
-        _ => Command::new("zenity"),
+        _ => {
+            let mut c = Command::new("zenity");
+            c.envs(theme.iter().copied());
+            c
+        }
     };
     cmd.args([
         "--text-info",

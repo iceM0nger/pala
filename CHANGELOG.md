@@ -6,6 +6,10 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The `-z` / `pala log -w` window is dark. `window_theme = dark | light |
+  system` in pala.conf picks it (`system`: your desktop's GTK theme).
+
 ## [0.4.6] - 2026-12-09
 
 ### Added
