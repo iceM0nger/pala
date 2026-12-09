@@ -187,6 +187,9 @@ fn main() {
     if let Err(e) = &result {
         txlog::line(format!("error: {e:#}"));
     }
+    if txlog::wants_window(result.is_ok()) {
+        offer_zenity();
+    }
     // before drop_user_env: the window needs your desktop's variables
     txlog::finish(result.is_ok());
     aurbuild::drop_user_env();
@@ -621,6 +624,49 @@ fn cleanup(opts: TxOpts, explicit: bool) -> Result<()> {
 }
 
 /// Re-run pala through sudo for commands that change the system.
+/// The window needs zenity: offer to install it, at the end of the run so
+/// it goes in with fresh sync databases (after `-Syuz`), never a partial
+/// upgrade. `-y` / `--noconfirm` installs it without asking.
+fn offer_zenity() {
+    // SAFETY: geteuid has no preconditions.
+    if exec::which("zenity") || unsafe { libc::geteuid() } != 0 {
+        return;
+    }
+    // pacman style has only --noconfirm (its -y is a refresh); the
+    // subcommands also take -y / --assume-yes.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let pacman_style = compat::is_pacman_style(&args);
+    let assume_yes = args.iter().any(|a| {
+        a == "--noconfirm"
+            || (!pacman_style
+                && (a == "--assume-yes"
+                    || (a.starts_with('-') && !a.starts_with("--") && a.contains('y'))))
+    });
+    println!(
+        "\n{} zenity is not installed: it is needed to show this run in a window.",
+        style("::").blue().bold()
+    );
+    let yes = assume_yes || ui::confirm("Install zenity now?").unwrap_or(false);
+    if !yes {
+        println!(
+            "{}",
+            style("Skipped: pala log shows this run in the terminal.").dim()
+        );
+        return;
+    }
+    let opts = TxOpts {
+        assume_yes: true,
+        dry_run: false,
+    };
+    let specs = vec![(
+        vec!["-S".to_string(), "--needed".to_string()],
+        vec!["zenity".to_string()],
+    )];
+    if let Err(e) = transaction("pala -S zenity", specs, opts) {
+        ui::warn(format!("zenity was not installed: {e:#}"));
+    }
+}
+
 fn ensure_root() -> Result<()> {
     // SAFETY: geteuid has no preconditions.
     if unsafe { libc::geteuid() } == 0 || std::env::var_os("PALA_SKIP_ROOT").is_some() {

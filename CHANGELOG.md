@@ -6,6 +6,12 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `-z` without zenity installed: at the end of the run pala offers to
+  install it (`[Y/n]`, automatic with `--noconfirm` / `-y`), then opens the
+  window. It is installed after the run, with fresh sync databases, so
+  `pala -Syuz` never makes a partial upgrade. Saying no keeps `pala log`.
+
 ## [0.4.5] - 2026-12-09
 
 ### Added

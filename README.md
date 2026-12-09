@@ -88,7 +88,7 @@ Optional, for the features that need them:
 | `git`, `base-devel` | AUR packages (clone and build) |
 | `pacman-contrib` | update checks (`checkupdates`) and `pacdiff` |
 | `libnotify` | desktop notifications |
-| `zenity` | `-z`: the whole output of a run in a window |
+| `zenity` | `-z`: the whole output of a run in a window (pala offers to install it the first time) |
 | `flatpak` | Flatpak updates and clean-up |
 
 ### Release binary

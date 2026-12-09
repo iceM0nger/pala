@@ -144,9 +144,25 @@ pub fn section(title: &str) {
 }
 
 /// Close the log and, when `popup` asks for it, show it in a window.
-pub fn finish(ok: bool) {
-    // Read pala.conf first: its warnings still belong in this log.
+/// Whether this run ends with the window: `-z`, or `popup` in pala.conf,
+/// and something was written.
+pub fn wants_window(ok: bool) -> bool {
     let popup = crate::settings::settings().popup;
+    let written = LOG
+        .lock()
+        .ok()
+        .is_some_and(|g| g.as_ref().is_some_and(|l| l.lines > 0));
+    written
+        && (ASKED.load(std::sync::atomic::Ordering::Relaxed)
+            || match popup {
+                crate::settings::Popup::Never => false,
+                crate::settings::Popup::Errors => !ok,
+                crate::settings::Popup::Always => true,
+            })
+}
+
+pub fn finish(ok: bool) {
+    let show = wants_window(ok);
     let written = match LOG.lock() {
         Ok(mut g) => match g.take() {
             Some(mut log) => {
@@ -163,17 +179,7 @@ pub fn finish(ok: bool) {
     };
     // Closed: later lines must not start a new log over this one.
     BROKEN.store(true, std::sync::atomic::Ordering::Relaxed);
-    if !written {
-        return;
-    }
-    let asked = ASKED.load(std::sync::atomic::Ordering::Relaxed);
-    let show = asked
-        || match popup {
-            crate::settings::Popup::Never => false,
-            crate::settings::Popup::Errors => !ok,
-            crate::settings::Popup::Always => true,
-        };
-    if show {
+    if written && show {
         let title = if ok { "pala: finished" } else { "pala: failed" };
         if let Err(e) = window(&last(), title, false) {
             crate::ui::warn(format!("cannot show the log window: {e:#}"));
