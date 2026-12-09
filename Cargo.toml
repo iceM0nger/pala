@@ -1,6 +1,6 @@
 [package]
 name = "pala"
-version = "0.4.6"
+version = "0.4.7"
 edition = "2024"
 description = "A new fresh look for pacman: a Nala-style frontend with tables, parallel downloads, progress bars, history and undo"
 license = "MIT"
