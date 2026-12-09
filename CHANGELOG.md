@@ -6,6 +6,19 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Every transaction's whole output (pacman, hook messages, AUR build
+  output) is kept in `/var/log/pala/last.log`, the run before in
+  `previous.log`. `pala log` shows it (`--previous`, `-w` for a window).
+- `-z` (`pala -Syuz`, `pala -Sz foo`, `pala install -z foo`) opens that
+  output in a zenity window when the run ends, so lines that went by too
+  fast (a build shows only its latest line) can be read. `popup = errors`
+  or `always` in pala.conf does it without `-z`.
+
+### Fixed
+- The `ld.so ... libstdbuf.so ... wrong ELF class` line 32-bit hooks
+  printed is gone: it came from pala's line buffering, not the package.
+
 ## [0.4.4] - 2026-12-09
 
 ### Added

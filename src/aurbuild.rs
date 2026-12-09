@@ -393,10 +393,9 @@ fn build(b: &Build) -> Result<Vec<String>> {
     let log_path = std::env::temp_dir().join(format!("pala-build-{}.log", b.base));
     let mut log = std::fs::File::create(&log_path)
         .with_context(|| format!("cannot write {}", log_path.display()))?;
-    println!(
-        "{}",
-        crate::ui::install_line("building", &b.base, None, Some(&b.version))
-    );
+    let header = crate::ui::install_line("building", &b.base, None, Some(&b.version));
+    println!("{header}");
+    crate::txlog::section(&format!("makepkg {} {}", b.base, b.version));
     let start = Instant::now();
     let sp = crate::ui::spinner(&format!("Building {}...", b.base));
     // -d: pala installed the dependencies itself; some (a newer repo
@@ -446,6 +445,7 @@ fn build(b: &Build) -> Result<Vec<String>> {
     let mut tail: std::collections::VecDeque<String> = std::collections::VecDeque::new();
     for line in rx {
         let _ = writeln!(log, "{line}");
+        crate::txlog::line(&line);
         if !line.trim().is_empty() {
             sp.set_message(format!(
                 "Building {} {} {}",

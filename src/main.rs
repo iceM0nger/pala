@@ -17,6 +17,7 @@ mod plan;
 mod search;
 mod settings;
 mod theme;
+mod txlog;
 mod ui;
 mod vercmp;
 mod why;
@@ -32,7 +33,7 @@ use std::time::Instant;
     name = "pala",
     version,
     about = "A new fresh look for pacman",
-    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables."
+    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nzenity window when it ends; pala log shows the last run any time."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -103,6 +104,15 @@ enum Cmd {
     Notice,
     /// Config backups made before merging .pacnew files, and how to restore
     Backups,
+    /// The whole output of the last transaction (pacman, hooks, AUR builds)
+    Log {
+        /// The run before the last one
+        #[arg(long)]
+        previous: bool,
+        /// Open it in a zenity window instead of the pager
+        #[arg(long, short)]
+        window: bool,
+    },
     /// Remove orphan packages, unused Flatpak runtimes and old cached packages
     Clean {
         #[command(flatten)]
@@ -174,6 +184,11 @@ fn main() {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
     let result = run();
+    if let Err(e) = &result {
+        txlog::line(format!("error: {e:#}"));
+    }
+    // before drop_user_env: the window needs your desktop's variables
+    txlog::finish(result.is_ok());
     aurbuild::drop_user_env();
     if let Err(e) = result {
         eprintln!("{} {e:#}", style("error:").red().bold());
@@ -182,11 +197,11 @@ fn main() {
 }
 
 fn run() -> Result<()> {
-    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let raw = txlog::take_flag(std::env::args().skip(1).collect());
     if compat::is_pacman_style(&raw) {
         return run_pacman_style(&raw);
     }
-    let cli = Cli::parse();
+    let cli = Cli::parse_from(std::iter::once("pala".to_string()).chain(raw));
     let needs_root = match &cli.cmd {
         Cmd::Install { opts, .. }
         | Cmd::Remove { opts, .. }
@@ -254,6 +269,7 @@ fn run() -> Result<()> {
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
         Cmd::Backups => merge::list(),
+        Cmd::Log { previous, window } => txlog::show(previous, window),
         Cmd::Clean { opts } => cleanup(opts, true),
         Cmd::NotifyPopup { title, body } => notify::popup(&title, &body),
         Cmd::Notifier { action } => match action.unwrap_or(NotifierCmd::Status) {

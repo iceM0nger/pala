@@ -211,6 +211,7 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
                 } else {
                     pb.suspend(|| ask_user(&q))
                 };
+                crate::txlog::line(format!("{} {answer}", q.trim_end()));
                 if !is_final_question(&q) && assume_yes {
                     let shown = if answer.is_empty() {
                         "default"
@@ -272,11 +273,14 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
                     format!("{} {}", style("Running hook:").dim(), style(h).dim()),
                 );
             }
-            Event::Status(s) => pb.set_message(
-                s.trim_start_matches(":: ")
-                    .trim_end_matches("...")
-                    .to_string(),
-            ),
+            Event::Status(s) => {
+                crate::txlog::line(s);
+                pb.set_message(
+                    s.trim_start_matches(":: ")
+                        .trim_end_matches("...")
+                        .to_string(),
+                )
+            }
             // Already shown in the plan (Warning / Held back / Reinstalling / Skipped).
             Event::Warning(w) if shown_in_plan(w) => {}
             Event::Warning(w) => {
@@ -286,6 +290,9 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
                 crate::ui::line(&pb, format!("{} {e}", style("error:").red().bold()));
                 errors.push(e.to_string());
             }
+            // pala's own stdbuf preload, refused by 32-bit hook programs:
+            // harmless, and not the package's message.
+            Event::Other(o) if is_stdbuf_noise(o) => {}
             Event::Other(o) if !o.trim().is_empty() => {
                 crate::ui::line(&pb, format!("{:>12} {}", "", style(o).dim()))
             }
@@ -470,6 +477,12 @@ pub fn shown_in_plan(warning: &str) -> bool {
     !matches!(pacman::parse_warning(warning), pacman::Notice::Other(_))
 }
 
+/// `ERROR: ld.so: object '/usr/lib/coreutils/libstdbuf.so' from LD_PRELOAD
+/// cannot be preloaded (wrong ELF class: ELFCLASS64): ignored.`
+fn is_stdbuf_noise(line: &str) -> bool {
+    line.contains("libstdbuf.so") && line.contains("cannot be preloaded")
+}
+
 pub fn which(bin: &str) -> bool {
     std::env::var_os("PATH")
         .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(bin).is_file()))
@@ -478,6 +491,15 @@ pub fn which(bin: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hides_stdbuf_noise() {
+        assert!(is_stdbuf_noise(
+            "ERROR: ld.so: object '/usr/lib/coreutils/libstdbuf.so' from LD_PRELOAD \
+             cannot be preloaded (wrong ELF class: ELFCLASS64): ignored."
+        ));
+        assert!(!is_stdbuf_noise("ERROR: something else"));
+    }
 
     #[test]
     fn detects_pacman_questions() {

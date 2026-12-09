@@ -12,8 +12,18 @@
 //! remove_makedeps = no    # remove build-only dependencies after AUR builds
 //! cache_keep    = 1       # old versions of installed packages to keep
 //! terminal      = auto    # opened when the notification is clicked
+//! popup         = never   # show the run's whole output in a zenity window:
+//!                         # never, errors (only when it failed) or always
 //! ```
 use std::sync::OnceLock;
+
+/// When to open the run's log in a zenity window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Popup {
+    Never,
+    Errors,
+    Always,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
@@ -33,6 +43,7 @@ pub struct Settings {
     pub cache_keep: usize,
     /// "auto" or a terminal command (`konsole`, `wezterm start --` ...).
     pub terminal: String,
+    pub popup: Popup,
 }
 
 impl Default for Settings {
@@ -48,6 +59,7 @@ impl Default for Settings {
             remove_makedeps: false,
             cache_keep: 1,
             terminal: "auto".into(),
+            popup: Popup::Never,
         }
     }
 }
@@ -141,6 +153,12 @@ impl Settings {
                     Some(b) => self.remove_makedeps = b,
                     None => bad(&mut warnings),
                 },
+                "popup" => match value.as_str() {
+                    "never" | "no" | "off" => self.popup = Popup::Never,
+                    "errors" | "error" | "failed" => self.popup = Popup::Errors,
+                    "always" | "yes" | "on" => self.popup = Popup::Always,
+                    _ => bad(&mut warnings),
+                },
                 "cache_keep" => match value.parse::<usize>() {
                     Ok(n) => self.cache_keep = n,
                     _ => bad(&mut warnings),
@@ -187,5 +205,10 @@ mod tests {
         assert!(s.remove_makedeps);
         let w = s.apply("[options]\ncheck = sometimes\n");
         assert_eq!(w.len(), 1, "{w:?}");
+        assert_eq!(s.popup, Popup::Never);
+        s.apply("[options]\npopup = always\n");
+        assert_eq!(s.popup, Popup::Always);
+        s.apply("[options]\npopup = errors\n");
+        assert_eq!(s.popup, Popup::Errors);
     }
 }

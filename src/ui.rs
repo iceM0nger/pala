@@ -620,6 +620,7 @@ pub fn print_summary(elapsed: Duration, downloaded: u64, steps: &[Step]) {
 /// Print above a progress bar, or plainly when the bar is hidden
 /// (not a terminal): a hidden bar would swallow the line.
 pub fn line(pb: &ProgressBar, text: impl AsRef<str>) {
+    crate::txlog::line(text.as_ref());
     if pb.is_hidden() {
         println!("{}", text.as_ref());
     } else {
@@ -628,6 +629,7 @@ pub fn line(pb: &ProgressBar, text: impl AsRef<str>) {
 }
 
 pub fn mline(mp: &indicatif::MultiProgress, text: impl AsRef<str>) {
+    crate::txlog::line(text.as_ref());
     if mp.is_hidden() {
         println!("{}", text.as_ref());
     } else {
@@ -636,6 +638,7 @@ pub fn mline(mp: &indicatif::MultiProgress, text: impl AsRef<str>) {
 }
 
 pub fn warn(msg: impl std::fmt::Display) {
+    crate::txlog::line(format!("warning: {msg}"));
     eprintln!("{} {msg}", style("warning:").yellow().bold());
 }
 
