@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-09
+
 ### Added
 - Every transaction's whole output (pacman, hook messages, AUR build
   output) is kept in `/var/log/pala/last.log`, the run before in
@@ -234,7 +236,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/iceM0nger/pala/releases/tag/v0.4.5
 [0.4.4]: https://github.com/iceM0nger/pala/releases/tag/v0.4.4
 [0.4.3]: https://github.com/iceM0nger/pala/releases/tag/v0.4.3
 [0.4.2]: https://github.com/iceM0nger/pala/releases/tag/v0.4.2

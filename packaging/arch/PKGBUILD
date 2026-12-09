@@ -3,7 +3,7 @@
 # Build and install from this checkout:
 #   cd packaging/arch && makepkg -si
 pkgname=pala
-pkgver=0.4.4
+pkgver=0.4.5
 pkgrel=1
 pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
 arch=('x86_64')
@@ -15,7 +15,8 @@ optdepends=('pacman-contrib: repo update checks (checkupdates) and pacdiff'
             'libnotify: desktop notifications (notify-send)'
             'git: AUR packages'
             'base-devel: building AUR packages'
-            'flatpak: Flatpak updates in pala -Syu')
+            'flatpak: Flatpak updates in pala -Syu'
+            'zenity: -z, the whole output of a run in a window')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')
 

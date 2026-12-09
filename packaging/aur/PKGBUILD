@@ -13,7 +13,8 @@ optdepends=('pacman-contrib: repo update checks (checkupdates) and pacdiff'
             'libnotify: desktop notifications (notify-send)'
             'git: AUR packages'
             'base-devel: building AUR packages'
-            'flatpak: Flatpak updates in pala -Syu')
+            'flatpak: Flatpak updates in pala -Syu'
+            'zenity: -z, the whole output of a run in a window')
 conflicts=('pala-bin')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')

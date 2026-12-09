@@ -70,7 +70,15 @@ cleanly.
 
 - Show packages pacman removes because of conflicts or `replaces`
   (`--print` does not list them)
-- `search` / `show` with Nala-style output
-- Optional AUR via `paru`/`yay` passthrough
 - Resume partial downloads (`Range`) and pick the fastest mirror
-- Shell completions (`clap_complete`) and a PKGBUILD
+- Shell completions (`clap_complete`)
+- More yay/paru shorthands beyond `-Qua` (`-Sua` ...)
+- `pala why` for a package only in a pending transaction, with the full
+  chain (php -> php-apache -> lib32-libsoup3), and for AUR packages not
+  installed yet
+- Label each row of the AUR plan table (runtime / build / test), not only
+  the line under the total
+- `build_only` lists only direct make/check dependencies; their own
+  dependencies go with `-Rns` of the direct one
+- The build-only removal runs without `PALA_TX`, so history records it as an
+  outside pacman transaction; make it a pala-owned step
