@@ -31,5 +31,5 @@ release when they say "release" or give a version number.
   went to docs/PLAN.md.
 - 2026-12-09, Claude Code: whole output of each run kept in
   `/var/log/pala/last.log`, `pala log`, `-z` zenity window, `popup` option,
-  stdbuf `ld.so` line hidden. Shipped in 0.4.5. The zenity window itself was
+  stdbuf `ld.so` line hidden. Shipped in 0.4.5; zenity install offer in 0.4.6. The zenity window itself was
   not tried (zenity was not installed); try `pala -Syuz`.
