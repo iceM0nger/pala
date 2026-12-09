@@ -1,0 +1,35 @@
+# Handoff notes
+
+The shared notebook between the owner's Claude sessions on pala: the
+claude.ai chat (no Rust toolchain, no pacman) and the Claude Code session
+on the owner's machine (builds, tests, releases).
+
+How to use it:
+
+- Whoever changes code without being able to build or test it writes an
+  entry at the top of **Open**: what changed, which files, what is not
+  verified, and what to try.
+- The session that checks an entry moves it to **Done** in one or two lines
+  (what was verified, which version shipped it). Ideas for later go to
+  `docs/PLAN.md` (section *Next*), not here.
+- Read this file at the start of every pala session.
+
+The owner talks in short messages and wants clearly good things *added*,
+not asked about first. They use `pala` commands everywhere (never plain
+pacman, yay or paru), build and test on their own CachyOS machine, and
+release when they say "release" or give a version number.
+
+## Open
+
+(nothing)
+
+## Done
+
+- 2026-12-09, claude.ai chat: `check` / `remove_makedeps` options,
+  build-only dependencies named in the plan, `pala why`. Checked in Claude
+  Code (fmt, clippy -D warnings, tests pass); shipped in 0.4.4. Its ideas
+  went to docs/PLAN.md.
+- 2026-12-09, Claude Code: whole output of each run kept in
+  `/var/log/pala/last.log`, `pala log`, `-z` zenity window, `popup` option,
+  stdbuf `ld.so` line hidden. Shipped in 0.4.5. The zenity window itself was
+  not tried (zenity was not installed); try `pala -Syuz`.
