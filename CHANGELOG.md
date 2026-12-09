@@ -6,6 +6,12 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The `-z` / `pala log -w` window uses yad when it is installed: Ctrl+F
+  searches, Ctrl+G finds the next match, and it opens at the end of the
+  run. zenity (no search) is the fallback. With neither, pala offers to
+  install yad; with only zenity, it prints a tip.
+
 ## [0.4.7] - 2026-12-09
 
 ### Changed

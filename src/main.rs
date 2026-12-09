@@ -33,7 +33,7 @@ use std::time::Instant;
     name = "pala",
     version,
     about = "A new fresh look for pacman",
-    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nzenity window when it ends; pala log shows the last run any time."
+    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -109,7 +109,7 @@ enum Cmd {
         /// The run before the last one
         #[arg(long)]
         previous: bool,
-        /// Open it in a zenity window instead of the pager
+        /// Open it in a window (yad, or zenity) instead of the pager
         #[arg(long, short)]
         window: bool,
     },
@@ -188,7 +188,7 @@ fn main() {
         txlog::line(format!("error: {e:#}"));
     }
     if txlog::wants_window(result.is_ok()) {
-        offer_zenity();
+        offer_viewer();
     }
     // before drop_user_env: the window needs your desktop's variables
     txlog::finish(result.is_ok());
@@ -624,13 +624,27 @@ fn cleanup(opts: TxOpts, explicit: bool) -> Result<()> {
 }
 
 /// Re-run pala through sudo for commands that change the system.
-/// The window needs zenity: offer to install it, at the end of the run so
-/// it goes in with fresh sync databases (after `-Syuz`), never a partial
-/// upgrade. `-y` / `--noconfirm` installs it without asking.
-fn offer_zenity() {
+/// The window needs yad (or zenity): offer to install yad, at the end of
+/// the run so it goes in with fresh sync databases (after `-Syuz`), never a
+/// partial upgrade. `-y` / `--noconfirm` installs it without asking.
+fn offer_viewer() {
     // SAFETY: geteuid has no preconditions.
-    if exec::which("zenity") || unsafe { libc::geteuid() } != 0 {
+    if unsafe { libc::geteuid() } != 0 {
         return;
+    }
+    match txlog::viewer() {
+        Some("yad") => return,
+        Some(_) => {
+            println!(
+                "{}",
+                style(
+                    "tip: install yad for a window you can search with Ctrl+F (sudo pacman -S yad)"
+                )
+                .dim()
+            );
+            return;
+        }
+        None => {}
     }
     // pacman style has only --noconfirm (its -y is a refresh); the
     // subcommands also take -y / --assume-yes.
@@ -643,10 +657,10 @@ fn offer_zenity() {
                     || (a.starts_with('-') && !a.starts_with("--") && a.contains('y'))))
     });
     println!(
-        "\n{} zenity is not installed: it is needed to show this run in a window.",
+        "\n{} yad is not installed: it shows this run in a window you can search (Ctrl+F).",
         style("::").blue().bold()
     );
-    let yes = assume_yes || ui::confirm("Install zenity now?").unwrap_or(false);
+    let yes = assume_yes || ui::confirm("Install yad now?").unwrap_or(false);
     if !yes {
         println!(
             "{}",
@@ -660,10 +674,10 @@ fn offer_zenity() {
     };
     let specs = vec![(
         vec!["-S".to_string(), "--needed".to_string()],
-        vec!["zenity".to_string()],
+        vec!["yad".to_string()],
     )];
-    if let Err(e) = transaction("pala -S zenity", specs, opts) {
-        ui::warn(format!("zenity was not installed: {e:#}"));
+    if let Err(e) = transaction("pala -S yad", specs, opts) {
+        ui::warn(format!("yad was not installed: {e:#}"));
     }
 }
 

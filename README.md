@@ -88,7 +88,7 @@ Optional, for the features that need them:
 | `git`, `base-devel` | AUR packages (clone and build) |
 | `pacman-contrib` | update checks (`checkupdates`) and `pacdiff` |
 | `libnotify` | desktop notifications |
-| `zenity` | `-z`: the whole output of a run in a window (pala offers to install it the first time) |
+| `yad` | `-z`: the whole output of a run in a window you can search with Ctrl+F (pala offers to install it the first time; `zenity` works too, without search) |
 | `flatpak` | Flatpak updates and clean-up |
 
 ### Release binary
@@ -131,7 +131,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala notifier enable` | check every hour and notify (as your user, no sudo) |
 | `pala notice` | one-line reminder for your shell (see below) |
 | `pala clean` | remove orphans, unused Flatpak runtimes and old cached packages (asks first) |
-| `pala -Syuz` | upgrade, then open everything it printed (pacman, hooks, AUR builds) in a zenity window; `-z` works with any transaction |
+| `pala -Syuz` | upgrade, then open everything it printed (pacman, hooks, AUR builds) in a window (Ctrl+F searches, Ctrl+G finds the next match); `-z` works with any transaction |
 | `pala log` | the whole output of the last transaction (`--previous`: the one before, `-w`: in a window) |
 | `pala backups` | config backups made before merging .pacnew files, and how to restore |
 | `sudo DIFFPROG="pala diffprog" pacdiff` | merge .pacnew files: your file left, the new one right |

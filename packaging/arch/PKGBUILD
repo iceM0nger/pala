@@ -16,7 +16,8 @@ optdepends=('pacman-contrib: repo update checks (checkupdates) and pacdiff'
             'git: AUR packages'
             'base-devel: building AUR packages'
             'flatpak: Flatpak updates in pala -Syu'
-            'zenity: -z, the whole output of a run in a window')
+            'yad: -z, the whole output of a run in a searchable window'
+            'zenity: -z window without search, if yad is missing')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')
 

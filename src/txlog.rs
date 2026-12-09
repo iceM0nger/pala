@@ -2,7 +2,8 @@
 //! output, AUR build output, Flatpak. Lines go by fast (a build shows only
 //! its latest line), so the whole run is kept in /var/log/pala/last.log
 //! (the run before in previous.log), shown with `pala log`, and opened in a
-//! zenity window at the end when `popup` in pala.conf asks for it.
+//! window at the end (yad, which searches with Ctrl+F, or zenity) when `-z`
+//! or `popup` in pala.conf asks for it.
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -204,12 +205,20 @@ fn unquote(raw: &str) -> String {
         .replace('\u{0}', "'")
 }
 
-/// Open `file` in a zenity text window, on your desktop and as you (not
-/// root), without waiting for it unless `wait`.
+/// The program for the window: yad (Ctrl+F searches, Ctrl+G finds the
+/// next match), else zenity (no search).
+pub fn viewer() -> Option<&'static str> {
+    ["yad", "zenity"]
+        .into_iter()
+        .find(|p| crate::exec::which(p))
+}
+
+/// Open `file` in a text window (yad or zenity), on your desktop and as you
+/// (not root), without waiting for it unless `wait`.
 pub fn window(file: &Path, title: &str, wait: bool) -> Result<()> {
-    if !crate::exec::which("zenity") {
-        bail!("zenity is not installed (sudo pacman -S zenity)");
-    }
+    let Some(program) = viewer() else {
+        bail!("neither yad nor zenity is installed (sudo pacman -S yad)");
+    };
     // `window_theme`: GTK 3 reads GTK_THEME, zenity 4 (libadwaita) the
     // color scheme variable; "system" leaves both to the desktop.
     let theme: &[(&str, &str)] = match crate::settings::settings().window_theme {
@@ -243,27 +252,27 @@ pub fn window(file: &Path, title: &str, wait: bool) -> Result<()> {
                     c.arg(format!("{key}={v}"));
                 }
             }
-            c.arg("zenity");
+            c.arg(program);
             c
         }
         _ => {
-            let mut c = Command::new("zenity");
+            let mut c = Command::new(program);
             c.envs(theme.iter().copied());
             c
         }
     };
-    cmd.args([
-        "--text-info",
-        "--title",
-        title,
-        "--width=1000",
-        "--height=700",
-        "--font=monospace 10",
-    ])
-    .arg(format!("--filename={}", file.display()))
-    .stdin(Stdio::null())
-    .stdout(Stdio::null())
-    .stderr(Stdio::null());
+    cmd.args(["--text-info", "--width=1000", "--height=700"])
+        .arg(format!("--title={title}"))
+        .arg(format!("--filename={}", file.display()));
+    if program == "yad" {
+        // --tail: open at the end, where the run finished
+        cmd.args(["--fontname=monospace 10", "--tail", "--button=Close:0"]);
+    } else {
+        cmd.arg("--font=monospace 10");
+    }
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     if wait {
         cmd.status()?;
     } else {

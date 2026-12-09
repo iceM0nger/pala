@@ -12,13 +12,13 @@
 //! remove_makedeps = no    # remove build-only dependencies after AUR builds
 //! cache_keep    = 1       # old versions of installed packages to keep
 //! terminal      = auto    # opened when the notification is clicked
-//! popup         = never   # show the run's whole output in a zenity window:
+//! popup         = never   # show the run's whole output in a window:
 //!                         # never, errors (only when it failed) or always
 //! window_theme  = dark    # that window: dark, light or system
 //! ```
 use std::sync::OnceLock;
 
-/// When to open the run's log in a zenity window.
+/// When to open the run's log in a window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Popup {
     Never,
@@ -26,7 +26,7 @@ pub enum Popup {
     Always,
 }
 
-/// Colors of the zenity log window.
+/// Colors of the log window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum WindowTheme {
     Dark,
