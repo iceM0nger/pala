@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-09
+
 ### Added
 - `-z` without zenity installed: at the end of the run pala offers to
   install it (`[Y/n]`, automatic with `--noconfirm` / `-y`), then opens the
@@ -242,7 +244,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.6...HEAD
+[0.4.6]: https://github.com/iceM0nger/pala/releases/tag/v0.4.6
 [0.4.5]: https://github.com/iceM0nger/pala/releases/tag/v0.4.5
 [0.4.4]: https://github.com/iceM0nger/pala/releases/tag/v0.4.4
 [0.4.3]: https://github.com/iceM0nger/pala/releases/tag/v0.4.3
