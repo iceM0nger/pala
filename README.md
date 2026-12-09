@@ -122,6 +122,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala -Ss vim` | search the repos and the AUR; each result shows where it is |
 | `pala -Qua` | list pending AUR updates, `name old -> new` (`-Quaq`: names only), as paru and yay do |
 | `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
+| `pala why nasm` | why a package is (or would be) installed: what needs it in the repos, and which installed AUR packages list it as a runtime, build or test dependency |
 | `pala history` | list past transactions |
 | `pala history info 3` | what transaction 3 changed |
 | `pala history undo 3` | reverse transaction 3 |
@@ -193,6 +194,8 @@ number `0-255`, or `none`. See [`pala.conf`](pala.conf) for every key.
 [options]
 aur           = yes    # AUR install, updates and search
 cleanup       = yes    # after -Syu: orphans, unused Flatpaks, old cache
+check         = yes    # AUR builds run the package's tests; no = makepkg --nocheck, no test-only deps
+remove_makedeps = no   # remove build-only dependencies once the AUR packages are built
 cache_keep    = 1      # old versions kept in the cache
 flatpak       = yes    # Flatpak updates too
 news          = yes    # Arch News before -Syu
@@ -237,8 +240,16 @@ back because an AUR package pins the old version (`audit` and `lib32-audit`)
 goes in together with that package's new build.
 
 `-git` packages are updated when their upstream branch has new commits.
-Make dependencies stay installed as dependencies; the clean-up after
-`pala -Syu` (or `pala clean`) offers to remove them once nothing needs them.
+
+Dependencies only the build needs (make and check dependencies) are named in
+the plan (*only needed to build the AUR packages*) and stay installed as
+dependencies; pala names them again after the build with the command that
+removes them. With `remove_makedeps = yes` pala removes them itself right
+after the build (one by one, so one that something else needs is kept).
+`check = no` skips the package's test suite (`makepkg --nocheck`) and leaves
+out the dependencies only the tests need: the Apache and PHP stack that some
+packages pull in just to run their tests, for example. `pala why <package>`
+shows who needs a package, repo and AUR.
 
 More detail in [docs/PLAN.md](docs/PLAN.md).
 

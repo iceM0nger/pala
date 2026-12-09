@@ -19,6 +19,7 @@ mod settings;
 mod theme;
 mod ui;
 mod vercmp;
+mod why;
 
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
@@ -86,6 +87,11 @@ enum Cmd {
     History {
         #[command(subcommand)]
         action: Option<HistCmd>,
+    },
+    /// Why a package is, or would be, installed: what needs it (repos and AUR)
+    Why {
+        #[arg(required = true)]
+        packages: Vec<String>,
     },
     /// Look for updates (repo, AUR, Arch News) without installing anything
     Check {
@@ -243,6 +249,7 @@ fn run() -> Result<()> {
                 transaction(&label, specs, opts)
             }
         },
+        Cmd::Why { packages } => why::run(&packages),
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
@@ -494,6 +501,17 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
 
     ui::print_plan(&steps, &notices);
     ui::print_total(&steps);
+    if !aur_plan.build_only.is_empty() {
+        println!(
+            "{} {}",
+            style("::").blue().bold(),
+            style(format!(
+                "only needed to build the AUR packages: {}",
+                aur_plan.build_only.join(" ")
+            ))
+            .dim()
+        );
+    }
     if opts.dry_run {
         return Ok(());
     }

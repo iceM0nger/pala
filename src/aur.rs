@@ -411,6 +411,9 @@ pub struct AurPlan {
     /// Packages the user asked for, and the installed ones being updated:
     /// everything else built is a new dependency (installed as such).
     pub explicit: BTreeSet<String>,
+    /// New dependencies (repo or AUR) that only the build or the tests need,
+    /// not the installed result: they can go once the packages are built.
+    pub build_only: Vec<String>,
     pub changes: Vec<Change>,
     pub notices: Vec<crate::pacman::Notice>,
 }
@@ -484,18 +487,22 @@ pub fn resolve(
     let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut queue: Vec<String> = pkgs.keys().cloned().collect();
     let mut seen: HashSet<String> = queue.iter().cloned().collect();
+    // New dependencies by what needs them: the installed result (runtime)
+    // or only the build and its tests.
+    let mut runtime_deps: BTreeSet<String> = BTreeSet::new();
+    let mut build_deps: BTreeSet<String> = BTreeSet::new();
+    // `check = no` in pala.conf: no tests, so no test-only dependencies.
+    let with_check = settings().check;
 
     while let Some(name) = queue.pop() {
         let p = pkgs[&name].clone();
-        let all: Vec<String> = p
-            .depends
-            .iter()
-            .chain(&p.make_depends)
-            .chain(&p.check_depends)
-            .cloned()
-            .collect();
+        let mut all: Vec<String> = p.depends.iter().chain(&p.make_depends).cloned().collect();
+        if with_check {
+            all.extend(p.check_depends.iter().cloned());
+        }
         for dep in unsatisfied(&all)? {
             let dn = dep_name(&dep).to_string();
+            let runtime = p.depends.iter().any(|d| d == &dep);
             // Built in this plan already (by name or provides)?
             if let Some(other) = pkgs
                 .values()
@@ -510,6 +517,13 @@ pub fn resolve(
                 continue;
             }
             if let Some(rp) = repo_provider(&dep) {
+                if !installed.contains_key(&rp) {
+                    if runtime {
+                        runtime_deps.insert(rp.clone());
+                    } else {
+                        build_deps.insert(rp.clone());
+                    }
+                }
                 let list = if installed.contains_key(&rp) {
                     &mut plan.with
                 } else {
@@ -527,6 +541,13 @@ pub fn resolve(
                 .entry(name.clone())
                 .or_default()
                 .insert(found.name.clone());
+            if !installed.contains_key(&found.name) {
+                if runtime {
+                    runtime_deps.insert(found.name.clone());
+                } else {
+                    build_deps.insert(found.name.clone());
+                }
+            }
             if seen.insert(found.name.clone()) {
                 queue.push(found.name.clone());
                 pkgs.insert(found.name.clone(), found);
@@ -535,6 +556,11 @@ pub fn resolve(
     }
 
     plan.builds = build_order(&pkgs, &edges)?;
+    plan.build_only = build_deps
+        .difference(&runtime_deps)
+        .filter(|n| !plan.explicit.contains(*n))
+        .cloned()
+        .collect();
     for p in pkgs.values() {
         let old = installed.get(&p.name).cloned();
         let new = versions.get(&p.name).cloned().unwrap_or(p.version.clone());

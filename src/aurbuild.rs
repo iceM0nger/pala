@@ -401,22 +401,24 @@ fn build(b: &Build) -> Result<Vec<String>> {
     let sp = crate::ui::spinner(&format!("Building {}...", b.base));
     // -d: pala installed the dependencies itself; some (a newer repo
     // package the old installed one blocks) only go in with the result.
-    let mut child = makepkg(
-        &dir,
-        &[
-            "-f",
-            "-C",
-            "-d",
-            "--noconfirm",
-            "--noprogressbar",
-            "--nocolor",
-        ],
-    )?
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .spawn()
-    .context("failed to run makepkg")?;
+    let mut args = vec![
+        "-f",
+        "-C",
+        "-d",
+        "--noconfirm",
+        "--noprogressbar",
+        "--nocolor",
+    ];
+    // `check = no` in pala.conf: skip the package's test suite.
+    if !crate::settings::settings().check {
+        args.push("--nocheck");
+    }
+    let mut child = makepkg(&dir, &args)?
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("failed to run makepkg")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     for pipe in [
         child
@@ -628,6 +630,9 @@ pub fn build_all(
             .env(crate::hook::OWN_TX, "1")
             .status();
     }
+    if failed.is_empty() {
+        build_only_leftovers(plan);
+    }
     let err = (!failed.is_empty()).then(|| {
         anyhow::anyhow!(
             "not built: {} (the rest is installed); fix the cause and run pala -Syu again",
@@ -635,6 +640,69 @@ pub fn build_all(
         )
     });
     (done, err)
+}
+
+/// The build-only dependencies (make and check) pala installed for these
+/// builds: removed with `remove_makedeps = yes`, otherwise named with the
+/// command that removes them.
+fn build_only_leftovers(plan: &AurPlan) {
+    if plan.build_only.is_empty() {
+        return;
+    }
+    let installed = crate::pacman::installed_versions().unwrap_or_default();
+    let present: Vec<&str> = plan
+        .build_only
+        .iter()
+        .map(String::as_str)
+        .filter(|n| installed.contains_key(*n))
+        .collect();
+    if present.is_empty() {
+        return;
+    }
+    let mark = style("::").blue().bold();
+    if !crate::settings::settings().remove_makedeps {
+        println!(
+            "{mark} Only needed for the build, still installed: {}",
+            style(present.join(" ")).bold()
+        );
+        println!(
+            "   {}",
+            style(format!(
+                "remove them with: pala -Rns {}   (or set remove_makedeps = yes in pala.conf)",
+                present.join(" ")
+            ))
+            .dim()
+        );
+        return;
+    }
+    // One at a time: a package something else needs stays, the rest go.
+    let mut removed: Vec<&str> = Vec::new();
+    let mut kept: Vec<&str> = Vec::new();
+    for name in present {
+        let ok = crate::pacman::command()
+            .args(["-Rns", "--noconfirm", "--", name])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if ok {
+            removed.push(name);
+        } else {
+            kept.push(name);
+        }
+    }
+    if !removed.is_empty() {
+        println!(
+            "{mark} Removed build-only dependencies: {}",
+            style(removed.join(" ")).bold()
+        );
+    }
+    if !kept.is_empty() {
+        println!(
+            "{mark} Kept (something still needs them): {}",
+            style(kept.join(" ")).bold()
+        );
+    }
 }
 
 #[cfg(test)]

@@ -6,6 +6,22 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-09
+
+### Added
+- `check = yes|no` option: `no` builds AUR packages with `makepkg --nocheck`
+  and leaves out check-only dependencies (the Apache and PHP stack that
+  `lib32-libsoup3` pulls in for its tests, for example).
+- The plan names dependencies only the build or its tests need (*only needed
+  to build the AUR packages: ...*), and after the build pala lists them with
+  the command that removes them.
+- `remove_makedeps = yes|no` option: remove those build-only dependencies
+  right after the build, one by one (a package something else needs is kept).
+- `pala why <package>`: why a package is, or would be, installed: install
+  reason and what requires it (installed), repo reverse dependencies (not
+  installed yet), and which installed AUR packages list it as a runtime,
+  build or test dependency, from their current PKGBUILD info.
+
 ## [0.4.3] - 2026-12-09
 
 ### Added
@@ -205,7 +221,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/iceM0nger/pala/releases/tag/v0.4.4
 [0.4.3]: https://github.com/iceM0nger/pala/releases/tag/v0.4.3
 [0.4.2]: https://github.com/iceM0nger/pala/releases/tag/v0.4.2
 [0.4.1]: https://github.com/iceM0nger/pala/releases/tag/v0.4.1

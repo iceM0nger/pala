@@ -8,6 +8,8 @@
 //! after_upgrade = yes     # .pacnew files, services to restart, reboot
 //! remind_hours  = 3       # notifier: remind again after this long
 //! cleanup       = yes     # after -Syu: orphans, unused Flatpaks, old cache
+//! check         = yes     # AUR builds run the package's tests (check())
+//! remove_makedeps = no    # remove build-only dependencies after AUR builds
 //! cache_keep    = 1       # old versions of installed packages to keep
 //! terminal      = auto    # opened when the notification is clicked
 //! ```
@@ -22,6 +24,12 @@ pub struct Settings {
     pub after_upgrade: bool,
     pub remind_hours: u64,
     pub cleanup: bool,
+    /// Run the test suite (`check()`) when building AUR packages. `no` builds
+    /// with `makepkg --nocheck` and leaves out dependencies only the tests need.
+    pub check: bool,
+    /// Remove the build-only dependencies pala installed once the AUR
+    /// packages are built (like paru's `--removemakedepends`).
+    pub remove_makedeps: bool,
     pub cache_keep: usize,
     /// "auto" or a terminal command (`konsole`, `wezterm start --` ...).
     pub terminal: String,
@@ -36,6 +44,8 @@ impl Default for Settings {
             after_upgrade: true,
             remind_hours: 3,
             cleanup: true,
+            check: true,
+            remove_makedeps: false,
             cache_keep: 1,
             terminal: "auto".into(),
         }
@@ -123,6 +133,14 @@ impl Settings {
                     Some(b) => self.cleanup = b,
                     None => bad(&mut warnings),
                 },
+                "check" => match yes_no(&value) {
+                    Some(b) => self.check = b,
+                    None => bad(&mut warnings),
+                },
+                "remove_makedeps" => match yes_no(&value) {
+                    Some(b) => self.remove_makedeps = b,
+                    None => bad(&mut warnings),
+                },
                 "cache_keep" => match value.parse::<usize>() {
                     Ok(n) => self.cache_keep = n,
                     _ => bad(&mut warnings),
@@ -156,5 +174,18 @@ mod tests {
         s.apply("[options]\naur_helper = none\nterminal = wezterm start --  # mine\n");
         assert!(!s.aur);
         assert_eq!(s.terminal, "wezterm start --");
+    }
+
+    #[test]
+    fn parses_check_and_makedeps() {
+        let mut s = Settings::default();
+        assert!(s.check);
+        assert!(!s.remove_makedeps);
+        let w = s.apply("[options]\ncheck = no\nremove-makedeps = yes\n");
+        assert!(w.is_empty(), "{w:?}");
+        assert!(!s.check);
+        assert!(s.remove_makedeps);
+        let w = s.apply("[options]\ncheck = sometimes\n");
+        assert_eq!(w.len(), 1, "{w:?}");
     }
 }
