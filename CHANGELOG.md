@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-09
+
 ### Changed
 - The `-z` / `pala log -w` window uses yad when it is installed: Ctrl+F
   searches, Ctrl+G finds the next match, and it opens at the end of the
@@ -256,7 +258,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.7...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.8...HEAD
+[0.4.8]: https://github.com/iceM0nger/pala/releases/tag/v0.4.8
 [0.4.7]: https://github.com/iceM0nger/pala/releases/tag/v0.4.7
 [0.4.6]: https://github.com/iceM0nger/pala/releases/tag/v0.4.6
 [0.4.5]: https://github.com/iceM0nger/pala/releases/tag/v0.4.5
