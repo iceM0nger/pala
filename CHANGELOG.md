@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-09
+
 ### Added
 - `pala -Qua` lists pending AUR updates (`name old -> new`, `-Quaq` for
   names only), so scripts written for paru and yay work. Plain in pipes;
@@ -203,7 +205,11 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/iceM0nger/pala/releases/tag/v0.4.3
+[0.4.2]: https://github.com/iceM0nger/pala/releases/tag/v0.4.2
+[0.4.1]: https://github.com/iceM0nger/pala/releases/tag/v0.4.1
+[0.4.0]: https://github.com/iceM0nger/pala/releases/tag/v0.4.0
 [0.3.0]: https://github.com/iceM0nger/pala/releases/tag/v0.3.0
 [0.2.2]: https://github.com/iceM0nger/pala/releases/tag/v0.2.2
 [0.2.1]: https://github.com/iceM0nger/pala/releases/tag/v0.2.1
