@@ -34,7 +34,7 @@ use std::time::Instant;
     name = "pala",
     version,
     about = "A new fresh look for pacman",
-    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
+    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Sua            update only the AUR packages\n  pala -Qua            list pending AUR updates\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -376,8 +376,47 @@ fn is_sysupgrade(op: &[String]) -> bool {
         || op.iter().any(|o| o == "--sysupgrade")
 }
 
+/// `-Sua` (`--sysupgrade --aur`), as in yay and paru: update the AUR
+/// packages only. Returns the op without the `a` and `u` (what is left,
+/// `-S` with targets, installs as usual), or `None` for anything else.
+fn strip_aur_only(op: &[String]) -> Option<Vec<String>> {
+    let first = op.first()?;
+    let short = first.starts_with("-S") && !first.starts_with("--");
+    let aur = (short && first.contains('a')) || op.iter().any(|o| o == "--aur");
+    if !aur || !is_sysupgrade(op) {
+        return None;
+    }
+    Some(
+        op.iter()
+            .filter(|o| !matches!(o.as_str(), "--aur" | "--sysupgrade"))
+            .map(|o| {
+                if o == first && short {
+                    o.chars().filter(|&c| c != 'a' && c != 'u').collect()
+                } else {
+                    o.clone()
+                }
+            })
+            .collect(),
+    )
+}
+
 fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts) -> Result<()> {
     let conf = PacConf::load()?;
+    // -Sua: AUR updates (and any targets), no repo upgrade.
+    let mut aur_only = false;
+    let specs: Vec<(Vec<String>, Vec<String>)> = specs
+        .into_iter()
+        .filter_map(|(op, targets)| match strip_aur_only(&op) {
+            Some(op) => {
+                aur_only = true;
+                (!targets.is_empty()).then_some((op, targets))
+            }
+            None => Some((op, targets)),
+        })
+        .collect();
+    if aur_only && !aur::enabled() {
+        anyhow::bail!("-Sua updates AUR packages, but the AUR is off (aur = no in pala.conf)");
+    }
     let sysupgrade = specs.iter().any(|(op, _)| is_sysupgrade(op));
     if sysupgrade {
         news::show_unseen(opts.dry_run);
@@ -504,7 +543,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     // AUR last: its builds may need the new repo packages.
     let mut aur_names = aur_targets;
     let mut versions = std::collections::HashMap::new();
-    if sysupgrade && aur::enabled() {
+    if (sysupgrade || aur_only) && aur::enabled() {
         let sp = ui::spinner("Checking AUR updates...");
         let found = aur::updates(&held);
         sp.finish_and_clear();
@@ -816,4 +855,20 @@ fn ensure_root() -> Result<()> {
     }
     let err = cmd.arg(exe).args(std::env::args_os().skip(1)).exec();
     Err(err).context("failed to re-run with sudo")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognizes_aur_only_upgrade() {
+        let v = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        assert_eq!(strip_aur_only(&v("-Sua")), Some(v("-S")));
+        assert_eq!(strip_aur_only(&v("-Sau --needed")), Some(v("-S --needed")));
+        assert_eq!(strip_aur_only(&v("-S --sysupgrade --aur")), Some(v("-S")));
+        assert_eq!(strip_aur_only(&v("-Su")), None);
+        assert_eq!(strip_aur_only(&v("-Sa")), None);
+        assert_eq!(strip_aur_only(&v("-Rns")), None);
+    }
 }

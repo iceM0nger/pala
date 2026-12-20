@@ -6,6 +6,11 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `pala -Sua` (also `-Sau`, `-Su --aur`) updates only the AUR packages, as
+  in yay and paru; repo packages are left as they are. Targets after it are
+  installed as usual.
+
 ## [0.4.9] - 2026-12-20
 
 ### Fixed

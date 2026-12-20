@@ -121,6 +121,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala -U ./pkg.pkg.tar.zst` | install a local package |
 | `pala -S spotify` | install from the AUR (when no repo has it) |
 | `pala -Ss vim` | search the repos and the AUR; each result shows where it is |
+| `pala -Sua` | update only the AUR packages, as yay and paru do (`pala -Syu` updates everything, and is the safer habit) |
 | `pala -Qua` | list pending AUR updates, `name old -> new` (`-Quaq`: names only), as paru and yay do |
 | `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
 | `pala why nasm` | why a package is (or would be) installed: what needs it in the repos, and which installed AUR packages list it as a runtime, build or test dependency |
