@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-21
+
 ### Added
 - `pala -Sua` (also `-Sau`, `-Su --aur`) updates only the AUR packages, as
   in yay and paru; repo packages are left as they are. Targets after it are
@@ -280,7 +282,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.9...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.10...HEAD
+[0.4.10]: https://github.com/iceM0nger/pala/releases/tag/v0.4.10
 [0.4.9]: https://github.com/iceM0nger/pala/releases/tag/v0.4.9
 [0.4.8]: https://github.com/iceM0nger/pala/releases/tag/v0.4.8
 [0.4.7]: https://github.com/iceM0nger/pala/releases/tag/v0.4.7
