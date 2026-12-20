@@ -93,6 +93,23 @@ pub fn parse_blockers(msg: &str) -> Vec<Notice> {
     out
 }
 
+/// Upgrades that need something this run cannot install (a package held
+/// back, or one the mirror does not have yet): (package, dependency).
+pub fn parse_unsatisfied(msg: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for line in msg.lines() {
+        let line = line.trim().trim_start_matches(":: ");
+        if let Some((dependency, name)) = line
+            .strip_prefix("unable to satisfy dependency '")
+            .and_then(|r| r.split_once("' required by "))
+            && !out.iter().any(|(n, _)| n == name.trim())
+        {
+            out.push((name.trim().to_string(), dependency.to_string()));
+        }
+    }
+    out
+}
+
 /// A pacman warning that pala understands.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
@@ -117,6 +134,13 @@ pub enum Notice {
         new: String,
         dependency: String,
         required_by: String,
+    },
+    /// An upgrade that needs a package held back (`needs`), or one the repos
+    /// do not have yet (`None`): held back as well.
+    Waiting {
+        name: String,
+        dependency: String,
+        needs: Option<String>,
     },
     /// `libplist-2.7.0-3.1 is up to date -- reinstalling` (or `-- skipping` with --needed)
     UpToDate {
@@ -351,6 +375,10 @@ mod tests {
             }]
         );
         assert!(parse_blockers("some other error").is_empty());
+        assert_eq!(
+            parse_unsatisfied(msg),
+            vec![("foo".to_string(), "libx.so=3".to_string())]
+        );
     }
 
     #[test]

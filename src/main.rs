@@ -414,14 +414,36 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
             Err(e) => {
                 // A system upgrade that would break another package: hold the
                 // culprit back and upgrade the rest, as `--ignore pkg` would.
-                let found = pacman::parse_blockers(&format!("{e:#}"));
+                if !sysupgrade || blocked.len() > 50 {
+                    return Err(e);
+                }
+                let msg = format!("{e:#}");
+                let mut found = pacman::parse_blockers(&msg);
+                // Upgrades that need the new version of something held back
+                // wait with it; their installed versions still fit.
+                let waiting = pacman::parse_unsatisfied(&msg);
+                if !waiting.is_empty() {
+                    let installed = pacman::installed_versions().unwrap_or_default();
+                    found.extend(
+                        waiting
+                            .into_iter()
+                            .filter(|(name, _)| installed.contains_key(name))
+                            .map(|(name, dependency)| pacman::Notice::Waiting {
+                                needs: aur::repo_provider(&dependency),
+                                name,
+                                dependency,
+                            }),
+                    );
+                }
                 let new: Vec<pacman::Notice> =
                     found.into_iter().filter(|n| !blocked.contains(n)).collect();
-                if !sysupgrade || new.is_empty() || blocked.len() > 20 {
+                if new.is_empty() {
                     return Err(e);
                 }
                 for n in &new {
-                    if let pacman::Notice::Blocked { name, .. } = n {
+                    if let pacman::Notice::Blocked { name, .. }
+                    | pacman::Notice::Waiting { name, .. } = n
+                    {
                         for (op, _) in specs.iter_mut().filter(|(op, _)| is_sysupgrade(op)) {
                             op.push("--ignore".into());
                             op.push(name.clone());
@@ -482,6 +504,25 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
                 && !aur_plan.with.contains(name)
             {
                 aur_plan.with.push(name.clone());
+            }
+        }
+        // ... and so do the upgrades that were only waiting for it.
+        loop {
+            let before = aur_plan.with.len();
+            for n in &blocked {
+                if let pacman::Notice::Waiting {
+                    name,
+                    needs: Some(needs),
+                    ..
+                } = n
+                    && aur_plan.with.contains(needs)
+                    && !aur_plan.with.contains(name)
+                {
+                    aur_plan.with.push(name.clone());
+                }
+            }
+            if aur_plan.with.len() == before {
+                break;
             }
         }
         if !aur_plan.repo_deps.is_empty() {

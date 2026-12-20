@@ -351,7 +351,7 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
     let blocked_names: Vec<&str> = notices
         .iter()
         .filter_map(|n| match n {
-            Notice::Blocked { name, .. } => Some(name.as_str()),
+            Notice::Blocked { name, .. } | Notice::Waiting { name, .. } => Some(name.as_str()),
             _ => None,
         })
         .collect();
@@ -398,6 +398,33 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                 field("ignored", th.arrow),
                 blank(),
             ]),
+            Notice::Waiting {
+                name,
+                dependency,
+                needs,
+            } => {
+                let old = installed.get(name).cloned().unwrap_or_default();
+                // pacman's "ignoring package upgrade" names the new version.
+                let new = notices
+                    .iter()
+                    .find_map(|n| match n {
+                        Notice::Ignored { name: x, new, .. } if x == name => Some(new.as_str()),
+                        _ => None,
+                    })
+                    .unwrap_or("");
+                blocked.push([
+                    field(name, th.removing),
+                    field(old.clone(), th.old_version),
+                    field("→", th.arrow),
+                    version_field(&old, new),
+                    field("waits", th.arrow),
+                    blank(),
+                ]);
+                blocked_foot.push(match needs {
+                    Some(p) => format!("{name} waits for the new {p} ({dependency})"),
+                    None => format!("{name} needs {dependency}, which the repos do not have yet"),
+                });
+            }
             Notice::Blocked {
                 name,
                 new,

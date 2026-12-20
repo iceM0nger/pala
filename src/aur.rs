@@ -370,7 +370,7 @@ fn unsatisfied(deps: &[String]) -> Result<Vec<String>> {
 }
 
 /// The repo package that satisfies `dep`, if any.
-fn repo_provider(dep: &str) -> Option<String> {
+pub fn repo_provider(dep: &str) -> Option<String> {
     let out = crate::pacman::command()
         .args(["-Sp", "-dd", "--print-format", "%n", "--", dep])
         .stderr(Stdio::null())

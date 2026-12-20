@@ -6,6 +6,13 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- `pala -Syu` no longer fails with *unable to satisfy dependency ...* when a
+  package it holds back is needed by other upgrades (`libdisplay-info` held
+  for an old AUR package, then `mpv` and `wlroots0.20` needing the new one).
+  Those upgrades wait too, the rest goes in, and the Blocked table says
+  which package waits for what.
+
 ## [0.4.8] - 2026-12-09
 
 ### Changed

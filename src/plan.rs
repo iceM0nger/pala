@@ -159,7 +159,8 @@ fn notice_name(n: &pacman::Notice) -> Option<&str> {
         pacman::Notice::Newer { name, .. }
         | pacman::Notice::Ignored { name, .. }
         | pacman::Notice::UpToDate { name, .. }
-        | pacman::Notice::Blocked { name, .. } => Some(name),
+        | pacman::Notice::Blocked { name, .. }
+        | pacman::Notice::Waiting { name, .. } => Some(name),
         pacman::Notice::Other(_) => None,
     }
 }
