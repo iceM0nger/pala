@@ -421,6 +421,9 @@ pub fn print_plan(steps: &[Step], notices: &[Notice]) {
                     blank(),
                 ]);
                 blocked_foot.push(match needs {
+                    Some(p) if dependency.is_empty() => {
+                        format!("{name} waits for the new {p}: it may be built for it")
+                    }
                     Some(p) => format!("{name} waits for the new {p} ({dependency})"),
                     None => format!("{name} needs {dependency}, which the repos do not have yet"),
                 });

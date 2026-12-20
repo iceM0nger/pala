@@ -21,7 +21,11 @@ release when they say "release" or give a version number.
 
 ## Open
 
-(nothing)
+- 2026-12-20, Claude Code: `-Syu` holds back safely (`src/hold.rs`: upgrades
+  that depend on a held library wait with it, even without a version, as kwin
+  does with libdisplay-info) and offers to remove a leftover blocker. fmt,
+  clippy and tests pass, and it was replayed with a fake pacman. Not yet run
+  with the real one: try the next `pala -Syu --dry-run` that shows Blocked.
 
 ## Done
 

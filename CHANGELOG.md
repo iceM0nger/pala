@@ -12,6 +12,14 @@ and pala uses [Semantic Versioning](https://semver.org/).
   for an old AUR package, then `mpv` and `wlroots0.20` needing the new one).
   Those upgrades wait too, the rest goes in, and the Blocked table says
   which package waits for what.
+- Holding a library back also holds the upgrades that depend on it without
+  naming a version, when its library version changes. Before, `-Syu` could
+  install a `kwin` built for the new `libdisplay-info` next to the old one.
+
+### Added
+- When a leftover blocks an upgrade (installed as a dependency, needed by
+  nothing, in no repo), `pala -Syu` offers to remove it, then does the full
+  upgrade. It only asks: `--noconfirm` holds packages back instead.
 
 ## [0.4.8] - 2026-12-09
 

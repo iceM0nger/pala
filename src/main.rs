@@ -8,6 +8,7 @@ mod download;
 mod exec;
 mod flatpak;
 mod history;
+mod hold;
 mod hook;
 mod merge;
 mod news;
@@ -381,6 +382,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     if sysupgrade {
         news::show_unseen(opts.dry_run);
     }
+    let requested = specs.clone();
     let mut specs = specs;
     // AUR packages named in an install are taken out of the pacman step.
     let needed = specs
@@ -401,6 +403,16 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         }
     }
     let mut blocked: Vec<pacman::Notice> = Vec::new();
+    let hold = |specs: &mut Vec<(Vec<String>, Vec<String>)>, new: &[pacman::Notice]| {
+        for n in new {
+            if let pacman::Notice::Blocked { name, .. } | pacman::Notice::Waiting { name, .. } = n {
+                for (op, _) in specs.iter_mut().filter(|(op, _)| is_sysupgrade(op)) {
+                    op.push("--ignore".into());
+                    op.push(name.clone());
+                }
+            }
+        }
+    };
     let steps = loop {
         let sp = ui::spinner("Resolving dependencies...");
         let steps: Result<Vec<plan::Step>> = specs
@@ -410,11 +422,42 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
             .collect();
         sp.finish_and_clear();
         match steps {
-            Ok(s) => break s,
+            Ok(s) => {
+                // pacman accepts this plan, but upgrades built for a library
+                // held back may not say so in their dependencies.
+                let held: Vec<String> = blocked
+                    .iter()
+                    .filter_map(|n| match n {
+                        pacman::Notice::Blocked { name, .. }
+                        | pacman::Notice::Waiting { name, .. } => Some(name.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                let upgrades = s
+                    .iter()
+                    .filter(|s| is_sysupgrade(&s.op))
+                    .flat_map(|s| &s.changes)
+                    .filter(|c| c.action == plan::Action::Upgrade)
+                    .map(|c| c.name.as_str())
+                    .collect();
+                let new: Vec<pacman::Notice> = hold::dependents(&held, &upgrades)
+                    .into_iter()
+                    .map(|(name, needs)| pacman::Notice::Waiting {
+                        name,
+                        dependency: String::new(),
+                        needs: Some(needs),
+                    })
+                    .collect();
+                if new.is_empty() {
+                    break s;
+                }
+                hold(&mut specs, &new);
+                blocked.extend(new);
+            }
             Err(e) => {
                 // A system upgrade that would break another package: hold the
                 // culprit back and upgrade the rest, as `--ignore pkg` would.
-                if !sysupgrade || blocked.len() > 50 {
+                if !sysupgrade {
                     return Err(e);
                 }
                 let msg = format!("{e:#}");
@@ -440,16 +483,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
                 if new.is_empty() {
                     return Err(e);
                 }
-                for n in &new {
-                    if let pacman::Notice::Blocked { name, .. }
-                    | pacman::Notice::Waiting { name, .. } = n
-                    {
-                        for (op, _) in specs.iter_mut().filter(|(op, _)| is_sysupgrade(op)) {
-                            op.push("--ignore".into());
-                            op.push(name.clone());
-                        }
-                    }
-                }
+                hold(&mut specs, &new);
                 blocked.extend(new);
             }
         }
@@ -537,6 +571,29 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         }
         if !aur_plan.is_empty() {
             steps.push(aur_plan.step());
+        }
+    }
+    // A leftover blocks it: removing that lets the whole upgrade in.
+    if !opts.dry_run && !opts.assume_yes {
+        let leftovers = leftover_blockers(&blocked, &aur_plan);
+        if !leftovers.is_empty() {
+            let names = leftovers.join(" ");
+            println!(
+                "\n{} {} {}",
+                style("::").blue().bold(),
+                style(format!("{names} blocks part of this upgrade")).bold(),
+                style("(installed as a dependency, needed by nothing now, not in the repos)").dim()
+            );
+            println!("   Remove it for the full upgrade, or answer n to hold packages back.");
+            transaction(
+                &format!("-Rns {names}"),
+                vec![(vec!["-Rns".into()], leftovers.clone())],
+                opts,
+            )?;
+            let installed = pacman::installed_versions()?;
+            if leftovers.iter().any(|n| !installed.contains_key(n)) {
+                return transaction(label, requested, opts);
+            }
         }
     }
     if sysupgrade && flatpak::enabled() {
@@ -642,6 +699,27 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         cleanup(opts, false)?;
     }
     Ok(())
+}
+
+/// Packages that block an upgrade and that nothing needs: installed as
+/// dependencies, required by nothing, in no repo, and not rebuilt in this run.
+fn leftover_blockers(blocked: &[pacman::Notice], aur_plan: &aur::AurPlan) -> Vec<String> {
+    let mut out: Vec<String> = blocked
+        .iter()
+        .filter_map(|n| match n {
+            pacman::Notice::Blocked { required_by, .. } => Some(required_by.clone()),
+            _ => None,
+        })
+        .collect();
+    if out.is_empty() {
+        return out;
+    }
+    let orphans = clean::orphans();
+    let repos = pacman::sync_versions();
+    out.sort();
+    out.dedup();
+    out.retain(|n| orphans.contains(n) && !repos.contains_key(n) && !aur_plan.builds_package(n));
+    out
 }
 
 /// Orphans, unused Flatpak runtimes and old cached packages: after -Syu
