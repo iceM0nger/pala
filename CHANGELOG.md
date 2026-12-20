@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-20
+
 ### Fixed
 - `pala -Syu` no longer fails with *unable to satisfy dependency ...* when a
   package it holds back is needed by other upgrades (`libdisplay-info` held
@@ -273,7 +275,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.8...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.9...HEAD
+[0.4.9]: https://github.com/iceM0nger/pala/releases/tag/v0.4.9
 [0.4.8]: https://github.com/iceM0nger/pala/releases/tag/v0.4.8
 [0.4.7]: https://github.com/iceM0nger/pala/releases/tag/v0.4.7
 [0.4.6]: https://github.com/iceM0nger/pala/releases/tag/v0.4.6
