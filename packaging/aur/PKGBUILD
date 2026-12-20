@@ -1,7 +1,7 @@
 # Maintainer: iceM0nger <https://github.com/iceM0nger>
 pkgname=pala-pacman
 _name=pala
-pkgver=0.4.9
+pkgver=0.4.10
 pkgrel=1
 pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
 arch=('x86_64')
@@ -20,7 +20,7 @@ conflicts=('pala-bin')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('4e0905da03409fb00d0c43ca0c42731f7cc37c469a5b27f33cd5b47f35ba9382')
+sha256sums=('1c819bf0cb6d690bc58b417a5b0601b9bf2befb4a0c890496791951382376c52')
 
 prepare() {
   cd "$_name-$pkgver"
