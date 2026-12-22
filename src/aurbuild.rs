@@ -150,6 +150,217 @@ fn show_diff(dir: &Path, from: &str) -> Result<()> {
     Ok(())
 }
 
+/// The text files of an AUR repo at `rev` (name, text); big or binary
+/// files are left out: makepkg only runs the scripts.
+fn repo_files(dir: &Path, rev: &str) -> Result<Vec<(String, String)>> {
+    let list = git(dir, &["ls-tree", "-r", "-l", rev])?;
+    let mut out = Vec::new();
+    for line in list.lines() {
+        // <mode> blob <hash> <size>\t<path>
+        let Some((meta, path)) = line.split_once('\t') else {
+            continue;
+        };
+        let mut f = meta.split_whitespace();
+        let (kind, size) = (f.nth(1), f.nth(1).and_then(|s| s.parse::<u64>().ok()));
+        if kind != Some("blob") || size.is_none_or(|s| s > 512 * 1024) {
+            continue;
+        }
+        if let Ok(text) = git(dir, &["show", &format!("{rev}:{path}")]) {
+            out.push((path.to_string(), text));
+        }
+    }
+    Ok(out)
+}
+
+/// The people behind each AUR package: maintainer, submitter, co-maintainers.
+fn people(names: &[String]) -> std::collections::HashMap<String, Vec<String>> {
+    crate::aur::info(names)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, p)| {
+            let mut v: Vec<String> = p.maintainer.into_iter().chain(p.submitter).collect();
+            v.extend(p.co_maintainers);
+            v.sort();
+            v.dedup();
+            (n, v)
+        })
+        .collect()
+}
+
+/// Check the downloaded PKGBUILDs for malware before anything is built.
+/// false: stop (the user said no, or a warning with --noconfirm).
+pub fn check(plan: &AurPlan, assume_yes: bool) -> Result<bool> {
+    use crate::aurscan::{self, Level};
+    if !crate::settings::settings().aur_check {
+        return Ok(true);
+    }
+    let intel = aurscan::intel();
+    let names: Vec<String> = plan.builds.iter().flat_map(|b| b.pkgs.clone()).collect();
+    let who = people(&names);
+    let mut checked = Vec::new();
+    for b in &plan.builds {
+        let dir = dir_of(b)?;
+        let files = repo_files(&dir, "HEAD")?;
+        let previous = match review_state(&dir)? {
+            Review::Changed(r) => repo_files(&dir, &r).ok(),
+            _ => None,
+        };
+        let mut ppl: Vec<String> = b
+            .pkgs
+            .iter()
+            .flat_map(|p| who.get(p).cloned().unwrap_or_default())
+            .collect();
+        ppl.sort();
+        ppl.dedup();
+        checked.push(aurscan::Checked {
+            base: b.base.clone(),
+            findings: aurscan::scan(&b.pkgs, &ppl, &files, previous.as_deref(), intel),
+        });
+    }
+    aurscan::print_report(&checked);
+    let skip = aurscan::skipped();
+    match aurscan::worst(&checked) {
+        Some(Level::Block) if !skip => bail!(
+            "not building: an AUR package looks malicious (above). Report it on its AUR page; \
+             if you read the files and trust them anyway, add {}",
+            aurscan::SKIP_FLAG
+        ),
+        Some(Level::Warn) if !skip => {
+            if assume_yes {
+                println!(
+                    "{}",
+                    style(format!(
+                        "   stopped: --noconfirm answers no. Read the lines above, then run again \
+                         with {} if they are fine",
+                        aurscan::SKIP_FLAG
+                    ))
+                    .yellow()
+                );
+                return Ok(false);
+            }
+            Ok(crate::ui::confirm_no("Build anyway?")?)
+        }
+        Some(Level::Block | Level::Warn) => {
+            println!(
+                "{}",
+                style(format!("   {} given: building anyway", aurscan::SKIP_FLAG)).yellow()
+            );
+            Ok(true)
+        }
+        _ => Ok(true),
+    }
+}
+
+/// `pala aur-check`: check installed AUR packages (or the ones named) the
+/// same way, from their last build in pala's cache, or the AUR's current
+/// files. Exit 1 when anything needs a look.
+pub fn check_installed(names: &[String]) -> Result<()> {
+    use crate::aurscan::{self, Level};
+    let names: Vec<String> = if names.is_empty() {
+        crate::aur::foreign()?.into_iter().map(|(n, _)| n).collect()
+    } else {
+        names.to_vec()
+    };
+    if names.is_empty() {
+        println!("No AUR packages installed.");
+        return Ok(());
+    }
+    let intel = aurscan::intel();
+    let sp = crate::ui::spinner("Checking AUR packages...");
+    let info = crate::aur::info(&names).unwrap_or_default();
+    let who = people(&names);
+    let mut bases: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for n in &names {
+        let base = info.get(n).map_or(n.clone(), |p| p.package_base.clone());
+        bases.entry(base).or_default().push(n.clone());
+    }
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(20))
+        .build();
+    let plain = |base: &str, file: &str| -> Option<String> {
+        agent
+            .get(&format!("{}/cgit/aur.git/plain/{file}", base_url()))
+            .query("h", base)
+            .call()
+            .ok()?
+            .into_string()
+            .ok()
+    };
+    let mut checked = Vec::new();
+    let mut gone = Vec::new();
+    for (base, pkgs) in &bases {
+        sp.set_message(format!("Checking AUR packages... {base}"));
+        let local = root()
+            .map(|r| r.join(base))
+            .filter(|d| d.join(".git").is_dir());
+        let files = match local.and_then(|d| repo_files(&d, "HEAD").ok()) {
+            Some(f) => f,
+            None if !pkgs.iter().any(|p| info.contains_key(p)) => {
+                gone.push(base.clone());
+                Vec::new()
+            }
+            None => {
+                let mut f = Vec::new();
+                for name in ["PKGBUILD", ".SRCINFO"] {
+                    if let Some(t) = plain(base, name) {
+                        f.push((name.to_string(), t));
+                    }
+                }
+                let installs: Vec<String> = f
+                    .iter()
+                    .filter(|(n, _)| n == ".SRCINFO")
+                    .flat_map(|(_, t)| {
+                        t.lines()
+                            .filter_map(|l| l.trim().strip_prefix("install = ").map(str::to_string))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+                for i in installs {
+                    if let Some(t) = plain(base, &i) {
+                        f.push((i, t));
+                    }
+                }
+                f
+            }
+        };
+        let mut ppl: Vec<String> = pkgs
+            .iter()
+            .flat_map(|p| who.get(p).cloned().unwrap_or_default())
+            .collect();
+        ppl.sort();
+        ppl.dedup();
+        checked.push(aurscan::Checked {
+            base: base.clone(),
+            findings: aurscan::scan(pkgs, &ppl, &files, None, intel),
+        });
+    }
+    sp.finish_and_clear();
+    aurscan::print_report(&checked);
+    if !gone.is_empty() {
+        println!(
+            "   {}",
+            style(format!(
+                "not on the AUR any more (only the name lists were checked): {}",
+                gone.join(" ")
+            ))
+            .dim()
+        );
+    }
+    println!("   {}", style(format!("lists: {}", intel.source)).dim());
+    if is_root() {
+        crate::aurscan::forensic();
+    } else if crate::exec::which("aur-malware-check") {
+        println!(
+            "   {}",
+            style("run it with sudo to also let aur-malware-check look at the system").dim()
+        );
+    }
+    if matches!(aurscan::worst(&checked), Some(Level::Warn | Level::Block)) {
+        std::process::exit(1);
+    }
+    Ok(())
+}
+
 /// List the PKGBUILDs, show the changes of the new or changed ones, and ask
 /// whether to build. false: the user said no.
 pub fn review(plan: &AurPlan, assume_yes: bool) -> Result<bool> {

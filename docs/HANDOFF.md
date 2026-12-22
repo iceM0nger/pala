@@ -21,6 +21,12 @@ release when they say "release" or give a version number.
 
 ## Open
 
+- 2026-12-22, Claude Code (requested by the FrostLion session): AUR malware
+  check before builds (`src/aurscan.rs`), `pala aur-check`, aur-malware-check
+  run after AUR builds with logs in /var/log/pala. Fixture tests pass, a sweep
+  over 130 real PKGBUILDs (paru and pala caches) is clean, and a planted
+  malicious repo is blocked. Not yet run inside a real `pala -S <aur pkg>`:
+  watch the "AUR check:" line on the next AUR install or update.
 - 2026-12-20, Claude Code: `-Syu` holds back safely (`src/hold.rs`: upgrades
   that depend on a held library wait with it, even without a version, as kwin
   does with libdisplay-info) and offers to remove a leftover blocker. fmt,

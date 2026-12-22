@@ -1,6 +1,7 @@
 mod after;
 mod aur;
 mod aurbuild;
+mod aurscan;
 mod clean;
 mod compat;
 mod conf;
@@ -34,7 +35,7 @@ use std::time::Instant;
     name = "pala",
     version,
     about = "A new fresh look for pacman",
-    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Sua            update only the AUR packages\n  pala -Qua            list pending AUR updates\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
+    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Sua            update only the AUR packages\n  pala -Qua            list pending AUR updates\n  pala aur-check       check installed AUR packages for malware\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAUR builds are checked for malware first; --skip-aur-check overrides.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -95,6 +96,9 @@ enum Cmd {
         #[arg(required = true)]
         packages: Vec<String>,
     },
+    /// Check AUR packages for malware: the installed ones, or those named
+    #[command(name = "aur-check")]
+    AurCheck { packages: Vec<String> },
     /// Look for updates (repo, AUR, Arch News) without installing anything
     Check {
         /// Send a desktop notification when updates wait
@@ -201,7 +205,7 @@ fn main() {
 }
 
 fn run() -> Result<()> {
-    let raw = txlog::take_flag(std::env::args().skip(1).collect());
+    let raw = aurscan::take_flag(txlog::take_flag(std::env::args().skip(1).collect()));
     if compat::is_pacman_style(&raw) {
         return run_pacman_style(&raw);
     }
@@ -269,6 +273,7 @@ fn run() -> Result<()> {
             }
         },
         Cmd::Why { packages } => why::run(&packages),
+        Cmd::AurCheck { packages } => aurbuild::check_installed(&packages),
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
@@ -677,6 +682,10 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     }
     if !aur_plan.is_empty() {
         aurbuild::fetch(&aur_plan)?;
+        if !aurbuild::check(&aur_plan, opts.assume_yes)? {
+            println!("Aborted.");
+            return Ok(());
+        }
         if !aurbuild::review(&aur_plan, opts.assume_yes)? {
             println!("Aborted.");
             return Ok(());
@@ -731,6 +740,10 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     }
     let all_done: Vec<plan::Step> = done.into_iter().chain(aur_done).collect();
     ui::print_summary(start.elapsed(), downloaded, &all_done);
+    // AUR packages went in: let aur-malware-check (if installed) look too.
+    if !aur_plan.is_empty() {
+        aurscan::forensic();
+    }
     if all_done.iter().any(|s| !s.is_remove()) {
         after::report(!opts.assume_yes && std::io::IsTerminal::is_terminal(&std::io::stdin()));
     }

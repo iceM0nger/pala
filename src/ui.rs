@@ -610,6 +610,16 @@ pub fn confirm(question: &str) -> io::Result<bool> {
     Ok(a.is_empty() || a == "y" || a == "yes")
 }
 
+/// A question whose safe answer is no: Enter means no.
+pub fn confirm_no(question: &str) -> io::Result<bool> {
+    print!("\n{} {} ", style(question).bold(), style("[y/N]").dim());
+    io::stdout().flush()?;
+    let mut line = String::new();
+    io::stdin().lock().read_line(&mut line)?;
+    let a = line.trim().to_lowercase();
+    Ok(a == "y" || a == "yes")
+}
+
 pub fn print_summary(elapsed: Duration, downloaded: u64, steps: &[Step]) {
     let count = |a: Action| {
         steps

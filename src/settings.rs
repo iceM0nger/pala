@@ -15,6 +15,8 @@
 //! popup         = never   # show the run's whole output in a window:
 //!                         # never, errors (only when it failed) or always
 //! window_theme  = dark    # that window: dark, light or system
+//! aur_check     = yes     # check AUR PKGBUILDs for malware before building
+//! aur_forensic  = yes     # run aur-malware-check after AUR builds, if installed
 //! ```
 use std::sync::OnceLock;
 
@@ -55,6 +57,10 @@ pub struct Settings {
     pub terminal: String,
     pub popup: Popup,
     pub window_theme: WindowTheme,
+    /// Check PKGBUILDs for malware patterns before building (`aurscan`).
+    pub aur_check: bool,
+    /// Run aur-malware-check after AUR builds when it is installed.
+    pub aur_forensic: bool,
 }
 
 impl Default for Settings {
@@ -72,6 +78,8 @@ impl Default for Settings {
             terminal: "auto".into(),
             popup: Popup::Never,
             window_theme: WindowTheme::Dark,
+            aur_check: true,
+            aur_forensic: true,
         }
     }
 }
@@ -170,6 +178,14 @@ impl Settings {
                     "errors" | "error" | "failed" => self.popup = Popup::Errors,
                     "always" | "yes" | "on" => self.popup = Popup::Always,
                     _ => bad(&mut warnings),
+                },
+                "aur_check" => match yes_no(&value) {
+                    Some(b) => self.aur_check = b,
+                    None => bad(&mut warnings),
+                },
+                "aur_forensic" => match yes_no(&value) {
+                    Some(b) => self.aur_forensic = b,
+                    None => bad(&mut warnings),
                 },
                 "window_theme" => match value.as_str() {
                     "dark" => self.window_theme = WindowTheme::Dark,

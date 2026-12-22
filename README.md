@@ -30,6 +30,12 @@ Built for Arch Linux and CachyOS.
   transaction, with its own tables and progress bars. Before a build it shows
   what changed in the PKGBUILD since your last build (all files the first
   time).
+- **AUR malware check**: before anything is built, pala reads every PKGBUILD
+  and install script as text and stops on the tricks AUR malware uses
+  (download piped into a shell, hidden payloads, install scripts that
+  download as root, Discord or Telegram exfiltration, `ld.so.preload` ...)
+  and on known-bad packages and attacker accounts. `pala aur-check` checks the
+  AUR packages you already have.
 - **Clear plans**: aligned sections for *Installing*, *Upgrading* (`old → new`),
   *Downgrading*, *Reinstalling* and *Removing*, with repo and size, then one
   *Total* line: package counts, download size and disk change.
@@ -122,6 +128,7 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala -S spotify` | install from the AUR (when no repo has it) |
 | `pala -Ss vim` | search the repos and the AUR; each result shows where it is |
 | `pala -Sua` | update only the AUR packages, as yay and paru do (`pala -Syu` updates everything, and is the safer habit) |
+| `pala aur-check` | check the installed AUR packages for malware (also before every AUR build) |
 | `pala -Qua` | list pending AUR updates, `name old -> new` (`-Quaq`: names only), as paru and yay do |
 | `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
 | `pala why nasm` | why a package is (or would be) installed: what needs it in the repos, and which installed AUR packages list it as a runtime, build or test dependency |
@@ -254,6 +261,39 @@ after the build (one by one, so one that something else needs is kept).
 out the dependencies only the tests need: the Apache and PHP stack that some
 packages pull in just to run their tests, for example. `pala why <package>`
 shows who needs a package, repo and AUR.
+
+### AUR malware check
+
+AUR packages are scripts anyone can upload, and in 2025 and 2026 several waves
+of fake or hijacked AUR packages shipped downloaders, info-stealers and
+rootkits. Before a build, pala reads the files of each package (PKGBUILD,
+`.install` scripts, helper scripts, `.SRCINFO`) as plain text, never running
+them, and prints one line: *AUR check: 3 packages, all clean*.
+
+| Level | When | What pala does |
+|---|---|---|
+| blocked | a download piped into a shell; decoded code run by a shell or `eval`; `/dev/tcp`; files run from `/tmp`; Discord webhooks, Telegram bots, paste sites, `.onion`; `ld.so.preload`; install scripts that download (they run as root); known malware indicators; a known-bad package or a confirmed attacker account | stops, with the file and line of each hit |
+| check it | install scripts that set up services, cron or shell start-up files; setuid bits; `sudo`; downloads in `package()`; bare IP addresses; downloads without a checksum; long encoded blobs; a new download site or a new install script since your last build; an account under watch | shows the lines and asks *Build anyway? [y/N]* (`--noconfirm` answers no) |
+| note | a real package that was hijacked in a past wave and cleaned since | one line |
+
+Read the lines it shows. If you trust the package anyway, run the same command
+again with `--skip-aur-check`. `aur_check = no` in pala.conf turns the check
+off.
+
+The known-bad packages, attacker accounts and indicators come from the
+campaign lists of [aur-malware-check](https://github.com/lenucksi/aur-malware-check)
+by lenucksi (GPL-3.0). pala downloads them at run time, at most once a day,
+into `/var/lib/pala/aur-intel`, and has a small built-in set of indicators
+for when it is offline. Accounts the lists mark as forged (a real
+maintainer's name on an attacker's commits) are not held against anyone.
+
+`pala aur-check` checks the AUR packages you have installed, or the ones you
+name: from their last build in pala's cache, or the AUR's current files. It
+exits with 1 when something needs a look. When
+[aur-malware-check](https://github.com/lenucksi/aur-malware-check) itself is
+installed, pala runs it after AUR builds (and with `sudo pala aur-check`) to
+look at the system too, with its log in `/var/log/pala/aur-check-<time>.log`
+(the last 30 kept). `aur_forensic = no` turns that off.
 
 More detail in [docs/PLAN.md](docs/PLAN.md).
 

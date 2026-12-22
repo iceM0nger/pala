@@ -48,6 +48,8 @@ pub struct Pkg {
     pub provides: Vec<String>,
     pub out_of_date: Option<i64>,
     pub maintainer: Option<String>,
+    pub submitter: Option<String>,
+    pub co_maintainers: Vec<String>,
     pub num_votes: u64,
     pub popularity: f64,
     pub description: Option<String>,
@@ -144,7 +146,7 @@ pub fn parse_updates(text: &str) -> Vec<(String, String, String)> {
 }
 
 /// Installed packages that are in no sync repo: `pacman -Qm`.
-fn foreign() -> Result<Vec<(String, String)>> {
+pub fn foreign() -> Result<Vec<(String, String)>> {
     let out = crate::pacman::command()
         .args(["-Qm"])
         .env("LC_ALL", "C")

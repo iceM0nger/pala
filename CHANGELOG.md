@@ -6,6 +6,26 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- AUR malware check before every AUR build (install, `-Sua`, `-Syu`): pala
+  reads each PKGBUILD, `.install` script, helper script and `.SRCINFO` as
+  text and blocks the patterns AUR malware uses (download piped into a shell,
+  decoded payloads, `eval` of downloaded code, `/dev/tcp`, files run from
+  `/tmp`, exfiltration hosts, `ld.so.preload`, install scripts that
+  download), asks (default no) about riskier things (persistence from
+  install scripts, setuid, `sudo`, bare IPs, unchecked downloads, encoded
+  blobs, a new download site or install script since the last build), and
+  prints `AUR check: N packages, all clean` otherwise. `--skip-aur-check`
+  overrides, `aur_check = no` turns it off.
+- Known-bad packages, attacker accounts and malware indicators from the
+  campaign lists of lenucksi/aur-malware-check (GPL-3.0), downloaded at most
+  once a day into `/var/lib/pala/aur-intel`; forged accounts are skipped,
+  hijacked-then-cleaned packages get a note.
+- `pala aur-check [packages]`: check installed AUR packages the same way.
+- When aur-malware-check is installed, pala runs it after AUR builds, with
+  its log in `/var/log/pala` (the last 30 kept), never in the current folder.
+  `aur_forensic = no` turns it off.
+
 ## [0.4.10] - 2026-12-21
 
 ### Added
