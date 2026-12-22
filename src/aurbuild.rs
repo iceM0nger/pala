@@ -219,7 +219,7 @@ pub fn check(plan: &AurPlan, assume_yes: bool) -> Result<bool> {
     }
     aurscan::print_report(&checked);
     let skip = aurscan::skipped();
-    match aurscan::worst(&checked) {
+    let go = match aurscan::worst(&checked) {
         Some(Level::Block) if !skip => bail!(
             "not building: an AUR package looks malicious (above). Report it on its AUR page; \
              if you read the files and trust them anyway, add {}",
@@ -236,19 +236,25 @@ pub fn check(plan: &AurPlan, assume_yes: bool) -> Result<bool> {
                     ))
                     .yellow()
                 );
-                return Ok(false);
+                false
+            } else {
+                crate::ui::confirm_no("Build anyway?")?
             }
-            Ok(crate::ui::confirm_no("Build anyway?")?)
         }
         Some(Level::Block | Level::Warn) => {
             println!(
                 "{}",
                 style(format!("   {} given: building anyway", aurscan::SKIP_FLAG)).yellow()
             );
-            Ok(true)
+            true
         }
-        _ => Ok(true),
+        _ => true,
+    };
+    if go {
+        let risky = matches!(aurscan::worst(&checked), Some(Level::Block | Level::Warn));
+        aurscan::remember(&checked, risky);
     }
+    Ok(go)
 }
 
 /// `pala aur-check`: check installed AUR packages (or the ones named) the

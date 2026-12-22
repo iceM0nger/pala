@@ -740,6 +740,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     }
     let all_done: Vec<plan::Step> = done.into_iter().chain(aur_done).collect();
     ui::print_summary(start.elapsed(), downloaded, &all_done);
+    aurscan::print_result();
     // AUR packages went in: let aur-malware-check (if installed) look too.
     if !aur_plan.is_empty() {
         aurscan::forensic();

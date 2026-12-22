@@ -833,7 +833,8 @@ pub fn worst(checked: &[Checked]) -> Option<Level> {
 }
 
 /// `AUR check: 3 packages, all clean`, and the details of anything found.
-pub fn print_report(checked: &[Checked]) {
+/// `AUR check: 3 packages, all clean` (colored).
+fn summary_line(checked: &[Checked]) -> String {
     let count = |l: Level| {
         checked
             .iter()
@@ -857,14 +858,39 @@ pub fn print_report(checked: &[Checked]) {
         }
         format!("{n} package{plural} · {}", parts.join(" · "))
     };
-    let line = format!(
+    let _ = notes;
+    format!(
         "{} {} {summary}",
         style("::").blue().bold(),
         style("AUR check:").bold()
-    );
+    )
+}
+
+/// The check of this run, shown again under the summary at the end.
+static RESULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Remember the check for the end of the run; `built_anyway` when the
+/// user said yes to a warning or gave --skip-aur-check.
+pub fn remember(checked: &[Checked], built_anyway: bool) {
+    let mut line = summary_line(checked);
+    if built_anyway {
+        line.push_str(&style(" (built anyway)").yellow().to_string());
+    }
+    *RESULT.lock().unwrap_or_else(|e| e.into_inner()) = Some(line);
+}
+
+/// `:: AUR check: 3 packages, all clean` once more after the update.
+pub fn print_result() {
+    if let Some(line) = RESULT.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        println!("{line}");
+        crate::txlog::line(&line);
+    }
+}
+
+pub fn print_report(checked: &[Checked]) {
+    let line = summary_line(checked);
     println!("\n{line}");
     crate::txlog::line(&line);
-    let _ = notes;
     for c in checked.iter().filter(|c| !c.findings.is_empty()) {
         let worst = c.findings.iter().map(|f| f.level).max().unwrap();
         let (mark, label) = match worst {
@@ -1313,6 +1339,30 @@ package() {
         let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().collect();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(left.len(), 31);
+    }
+
+    #[test]
+    fn remembers_the_check_for_the_end() {
+        let plain = |s: String| console::strip_ansi_codes(&s).to_string();
+        let clean = |base: &str| Checked {
+            base: base.into(),
+            findings: Vec::new(),
+        };
+        remember(&[clean("a"), clean("b")], false);
+        let line = RESULT.lock().unwrap().take().unwrap();
+        assert_eq!(plain(line), ":: AUR check: 2 packages, all clean");
+        let warned = Checked {
+            base: "c".into(),
+            findings: vec![Finding {
+                level: Level::Warn,
+                at: "PKGBUILD:3".into(),
+                why: "uses sudo".into(),
+                text: String::new(),
+            }],
+        };
+        remember(&[clean("a"), warned], true);
+        let line = plain(RESULT.lock().unwrap().take().unwrap());
+        assert_eq!(line, ":: AUR check: 2 packages · 1 to check (built anyway)");
     }
 
     #[test]

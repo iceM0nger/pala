@@ -6,6 +6,11 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The AUR check result is shown again at the end of the run, under
+  *Finished successfully*: `:: AUR check: 3 packages, all clean`, or
+  `(built anyway)` when you said yes to a warning.
+
 ## [0.4.11] - 2026-12-22
 
 ### Added
