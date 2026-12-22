@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.13] - 2026-12-23
+
 ### Added
 - `pala -Qu <package>...`: is it outdated? Fresh and without root, through
   `checkupdates` and the AUR, with pacman's output and exit status (0 when
@@ -18,6 +20,10 @@ and pala uses [Semantic Versioning](https://semver.org/).
   (only sections pala added). No server is built in.
 - `:: Your tools: pala 0.4.11 → 0.4.12 · ...` after an update: packages from
   the repos in `my_repos` (default `frostlion`) and those in `my_packages`.
+
+### Docs
+- README: *Updating pala*: from the [frostlion] repo, this git repository,
+  a release binary, or (later) the AUR.
 
 ## [0.4.12] - 2026-12-22
 
@@ -324,7 +330,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.12...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.13...HEAD
+[0.4.13]: https://github.com/iceM0nger/pala/releases/tag/v0.4.13
 [0.4.12]: https://github.com/iceM0nger/pala/releases/tag/v0.4.12
 [0.4.11]: https://github.com/iceM0nger/pala/releases/tag/v0.4.11
 [0.4.10]: https://github.com/iceM0nger/pala/releases/tag/v0.4.10

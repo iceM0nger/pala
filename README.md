@@ -115,6 +115,71 @@ cargo build --release
 sudo install -Dm755 target/release/pala /usr/local/bin/pala
 ```
 
+## Updating pala
+
+pala never updates itself: it is a package like any other, so the way you
+installed it is the way you update it.
+
+### From the [frostlion] repo (recommended)
+
+The [frostlion] pacman repo carries pala and the other FrostLion tools
+(ViRSHadmin, DLSS5-VKLayer …), built and signed for every release. Add it
+once:
+
+```bash
+sudo pala repo add frostlion --server '<frostlion server>/frostlion/repo/$arch' --key <frostlion signing key>
+```
+
+`<frostlion server>` and the key fingerprint (or key file) come from the
+FrostLion server you use; the repo gets a public address at the FrostLion
+beta, and this page will name it then. Then install pala from it once:
+
+```bash
+sudo pala -Syu pala
+```
+
+From then on every `pala -Syu` updates pala together with the rest of the
+system, and the summary names it:
+
+```
+:: Your tools: pala 0.4.12 → 0.4.13
+```
+
+To ask whether a new pala is waiting, without root and without updating:
+
+```bash
+pala -Qu pala
+```
+
+`sudo pala repo remove frostlion` takes the repo out again (pala stays
+installed).
+
+### From this git repository
+
+If you installed with `packaging/arch` (above), pull and build again:
+
+```bash
+cd pala
+git pull
+cd packaging/arch
+makepkg -sif
+```
+
+`-f` rebuilds even when an older package file is still in the folder.
+`pala --version` shows what you run now; the
+[CHANGELOG](CHANGELOG.md) says what changed.
+
+### Release binary
+
+Download the new `pala-<version>-x86_64-linux.tar.gz` from
+[Releases](https://github.com/iceM0nger/pala/releases) and install it over
+the old one, as above.
+
+### AUR
+
+Once AUR registration reopens, `pala-pacman` will be on the AUR, and
+`pala -Syu` will update it like any AUR package.
+
 ## Usage
 
 | Command | What it does |
