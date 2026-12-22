@@ -657,6 +657,49 @@ pub fn print_summary(elapsed: Duration, downloaded: u64, steps: &[Step]) {
     );
 }
 
+/// The user's own tools among the changes (`my_repos`, `my_packages`):
+/// `name old → new`, or `name new (new)` for a new install.
+pub fn my_tools(steps: &[Step], repos: &[String], packages: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in steps.iter().flat_map(|s| &s.changes) {
+        let mine = repos.contains(&c.repo) || packages.contains(&c.name);
+        if !mine
+            || !matches!(
+                c.action,
+                Action::Upgrade | Action::Install | Action::Downgrade
+            )
+        {
+            continue;
+        }
+        let new = c.new_version.as_deref().unwrap_or("?");
+        let item = match (&c.action, c.old_version.as_deref()) {
+            (Action::Install, _) | (_, None) => format!("{} {new} (new)", c.name),
+            (_, Some(old)) => format!("{} {old} → {new}", c.name),
+        };
+        if !out.contains(&item) {
+            out.push(item);
+        }
+    }
+    out
+}
+
+/// `:: Your tools: pala 0.4.11 → 0.4.12 · virshadmin 1.2 → 1.3` after a run.
+pub fn print_my_tools(steps: &[Step]) {
+    let s = crate::settings::settings();
+    let tools = my_tools(steps, &s.my_repos, &s.my_packages);
+    if tools.is_empty() {
+        return;
+    }
+    let line = format!(
+        "{} {} {}",
+        style("::").blue().bold(),
+        style("Your tools:").bold(),
+        style(tools.join(" · ")).cyan()
+    );
+    println!("{line}");
+    crate::txlog::line(&line);
+}
+
 /// Print above a progress bar, or plainly when the bar is hidden
 /// (not a terminal): a hidden bar would swallow the line.
 pub fn line(pb: &ProgressBar, text: impl AsRef<str>) {
@@ -685,6 +728,45 @@ pub fn warn(msg: impl std::fmt::Display) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_your_tools() {
+        let c = |name: &str, action, old: Option<&str>, new: Option<&str>, repo: &str| Change {
+            name: name.into(),
+            action,
+            old_version: old.map(String::from),
+            new_version: new.map(String::from),
+            repo: repo.into(),
+            dl_size: 0,
+            url: None,
+            cached: false,
+            isize_old: 0,
+            isize_new: 0,
+        };
+        let steps = vec![Step {
+            op: vec!["-Su".into()],
+            targets: vec![],
+            changes: vec![
+                c(
+                    "pala",
+                    Action::Upgrade,
+                    Some("0.4.11-1"),
+                    Some("0.4.12-1"),
+                    "frostlion",
+                ),
+                c("mesa", Action::Upgrade, Some("1"), Some("2"), "extra"),
+                c("virshadmin", Action::Install, None, Some("1.3-1"), "aur"),
+                c("oldtool", Action::Remove, Some("1"), None, "frostlion"),
+            ],
+            notices: vec![],
+        }];
+        let repos = vec!["frostlion".to_string()];
+        assert_eq!(
+            my_tools(&steps, &repos, &["virshadmin".into()]),
+            ["pala 0.4.11-1 → 0.4.12-1", "virshadmin 1.3-1 (new)"]
+        );
+        assert!(my_tools(&steps, &[], &[]).is_empty());
+    }
 
     #[test]
     fn install_lines() {

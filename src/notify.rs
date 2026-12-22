@@ -120,6 +120,15 @@ pub fn notice_line(s: &State, local_db_changed: Option<i64>) -> Option<String> {
 }
 
 fn repo_updates() -> Result<Vec<String>> {
+    Ok(repo_updates_raw()?
+        .into_iter()
+        .map(|(n, o, v)| format!("{n} {o} -> {v}"))
+        .collect())
+}
+
+/// Repo updates from a fresh private copy of the databases
+/// (`checkupdates`, no root needed): (name, old, new).
+pub fn repo_updates_raw() -> Result<Vec<(String, String, String)>> {
     if !which("checkupdates") {
         bail!("install pacman-contrib for repo update checks (checkupdates)");
     }
@@ -134,14 +143,9 @@ fn repo_updates() -> Result<Vec<String>> {
             String::from_utf8_lossy(&out.stderr).trim()
         ),
     }
-    Ok(lines(&String::from_utf8_lossy(&out.stdout)))
-}
-
-fn lines(text: &str) -> Vec<String> {
-    crate::aur::parse_updates(text)
-        .into_iter()
-        .map(|(n, o, v)| format!("{n} {o} -> {v}"))
-        .collect()
+    Ok(crate::aur::parse_updates(&String::from_utf8_lossy(
+        &out.stdout,
+    )))
 }
 
 pub fn check(notify: bool) -> Result<()> {

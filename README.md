@@ -129,6 +129,8 @@ sudo install -Dm755 target/release/pala /usr/local/bin/pala
 | `pala -Ss vim` | search the repos and the AUR; each result shows where it is |
 | `pala -Sua` | update only the AUR packages, as yay and paru do (`pala -Syu` updates everything, and is the safer habit) |
 | `pala aur-check` | check the installed AUR packages for malware (also before every AUR build) |
+| `pala -Qu <package>...` | is it outdated? `name old -> new`, exit 0 if so, 1 if not; fresh and without root (see below) |
+| `pala repo add <name> --server <url> --key <key>` | add a third-party repo such as `[frostlion]` (`pala repo list`, `pala repo remove <name>`) |
 | `pala -Qua` | list pending AUR updates, `name old -> new` (`-Quaq`: names only), as paru and yay do |
 | `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
 | `pala why nasm` | why a package is (or would be) installed: what needs it in the repos, and which installed AUR packages list it as a runtime, build or test dependency |
@@ -261,6 +263,40 @@ after the build (one by one, so one that something else needs is kept).
 out the dependencies only the tests need: the Apache and PHP stack that some
 packages pull in just to run their tests, for example. `pala why <package>`
 shows who needs a package, repo and AUR.
+
+### Is my package outdated? (for apps)
+
+`pala -Qu <package>...` answers like `pacman -Qu`: `name old -> new` for each
+outdated package (`-Quq`: names only), exit status 0 when one is outdated and
+1 when none is. Unlike pacman it is fresh: `pacman -Qu` reads the sync
+databases of the last root `-Sy`, which can be days old, while pala asks
+`checkupdates` (pacman-contrib), which refreshes a private copy as your user,
+and the AUR for AUR packages. No root needed, so a program can run it to show
+"update available" instead of polling GitHub:
+
+```bash
+pala -Qu virshadmin && echo "an update is waiting: pala -Syu"
+```
+
+`pala -Qu` with no package named is still plain `pacman -Qu`.
+
+### Third-party repos
+
+`pala repo add <name> --server <url> --key <fingerprint or key file>` adds a
+repo without editing pacman.conf by hand. It imports the signing key and
+signs it locally (`pacman-key`), saves a backup of pacman.conf
+(`/etc/pacman.conf.pala-<time>`), and appends the section at the end, so the
+repo has the lowest priority: it can add packages, never replace ones from
+core or extra. Packages must be signed by that key (`SigLevel = Required
+DatabaseOptional`; `--siglevel` changes it, and an unsigned repo needs
+`--siglevel 'Optional TrustAll'` spelled out). `pala repo list` shows the
+repos, `pala repo remove <name>` removes one that pala added (others: edit
+pacman.conf). Then `pala -Syu` loads it.
+
+After an update, pala names your own tools again under the summary:
+`:: Your tools: pala 0.4.11 → 0.4.12 · virshadmin 1.2 → 1.3`. Your tools are
+the packages from the repos in `my_repos` (default: `frostlion`) and the
+packages in `my_packages` (AUR ones too).
 
 ### AUR malware check
 

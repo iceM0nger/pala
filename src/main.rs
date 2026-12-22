@@ -14,8 +14,10 @@ mod hook;
 mod merge;
 mod news;
 mod notify;
+mod outdated;
 mod pacman;
 mod plan;
+mod repo;
 mod search;
 mod settings;
 mod theme;
@@ -35,7 +37,7 @@ use std::time::Instant;
     name = "pala",
     version,
     about = "A new fresh look for pacman",
-    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Sua            update only the AUR packages\n  pala -Qua            list pending AUR updates\n  pala aur-check       check installed AUR packages for malware\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAUR builds are checked for malware first; --skip-aur-check overrides.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
+    after_help = "pacman syntax works too:\n  pala -Syu            upgrade the system\n  pala -Syyu           force-refresh, then upgrade\n  pala -S neovim       install\n  pala -Rns neovim     remove with deps and config\n  pala -U ./pkg.tar.zst\n  pala -Sua            update only the AUR packages\n  pala -Qua            list pending AUR updates\n  pala aur-check       check installed AUR packages for malware\n  pala -Qu pkg         is pkg outdated? fresh, no root (exit 0 = yes)\n  pala repo add NAME --server URL --key KEY   add a repo like [frostlion]\n  pala -Ss / -Si / -Q* / -Sc / -F ...  passed straight to pacman\n\nAdd --dry-run to any transaction to only show the tables.\nAUR builds are checked for malware first; --skip-aur-check overrides.\nAdd -z (pala -Syuz, pala install -z foo) to open the whole output in a\nwindow when it ends (yad: Ctrl+F searches); pala log shows the last run any time."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -50,6 +52,35 @@ struct TxOpts {
     /// Show what would happen, change nothing
     #[arg(long)]
     dry_run: bool,
+}
+
+#[derive(Subcommand)]
+enum RepoCmd {
+    /// Add a repo: imports its key and appends it to pacman.conf
+    Add {
+        /// Repo name, e.g. frostlion
+        name: String,
+        /// Its address, e.g. 'https://host/frostlion/repo/$arch'
+        #[arg(long)]
+        server: Option<String>,
+        /// Its signing key: a fingerprint or a key file
+        #[arg(long)]
+        key: Option<String>,
+        /// pacman SigLevel (default with a key: Required DatabaseOptional)
+        #[arg(long)]
+        siglevel: Option<String>,
+        /// Don't ask
+        #[arg(long)]
+        noconfirm: bool,
+    },
+    /// Remove a repo that pala added
+    Remove {
+        name: String,
+        #[arg(long)]
+        noconfirm: bool,
+    },
+    /// List the repos pacman uses
+    List,
 }
 
 #[derive(Subcommand)]
@@ -96,6 +127,9 @@ enum Cmd {
         #[arg(required = true)]
         packages: Vec<String>,
     },
+    /// Add, list or remove third-party pacman repos (such as [frostlion])
+    #[command(subcommand)]
+    Repo(RepoCmd),
     /// Check AUR packages for malware: the installed ones, or those named
     #[command(name = "aur-check")]
     AurCheck { packages: Vec<String> },
@@ -274,6 +308,21 @@ fn run() -> Result<()> {
         },
         Cmd::Why { packages } => why::run(&packages),
         Cmd::AurCheck { packages } => aurbuild::check_installed(&packages),
+        Cmd::Repo(RepoCmd::Add {
+            name,
+            server,
+            key,
+            siglevel,
+            noconfirm,
+        }) => repo::add(repo::Add {
+            name,
+            server,
+            key,
+            siglevel,
+            assume_yes: noconfirm,
+        }),
+        Cmd::Repo(RepoCmd::Remove { name, noconfirm }) => repo::remove(&name, noconfirm),
+        Cmd::Repo(RepoCmd::List) => repo::list(),
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
@@ -314,6 +363,9 @@ fn run_pacman_style(raw: &[String]) -> Result<()> {
     }
     if let Some(quiet) = aur::qua_args(raw) {
         return aur::print_updates(quiet);
+    }
+    if let Some((targets, quiet)) = outdated::args(raw) {
+        return outdated::run(&targets, quiet);
     }
     match compat::parse(raw) {
         compat::Mode::Passthrough { args, needs_root } => passthrough(&args, needs_root),
@@ -740,6 +792,7 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
     }
     let all_done: Vec<plan::Step> = done.into_iter().chain(aur_done).collect();
     ui::print_summary(start.elapsed(), downloaded, &all_done);
+    ui::print_my_tools(&all_done);
     aurscan::print_result();
     // AUR packages went in: let aur-malware-check (if installed) look too.
     if !aur_plan.is_empty() {

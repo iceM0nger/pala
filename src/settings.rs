@@ -17,6 +17,8 @@
 //! window_theme  = dark    # that window: dark, light or system
 //! aur_check     = yes     # check AUR PKGBUILDs for malware before building
 //! aur_forensic  = yes     # run aur-malware-check after AUR builds, if installed
+//! my_repos      = frostlion  # updates from these repos are "your tools"
+//! my_packages   =         # and these packages, from anywhere (AUR too)
 //! ```
 use std::sync::OnceLock;
 
@@ -61,6 +63,11 @@ pub struct Settings {
     pub aur_check: bool,
     /// Run aur-malware-check after AUR builds when it is installed.
     pub aur_forensic: bool,
+    /// Repos whose packages are the user's own tools: named again after
+    /// `-Syu` (`:: Your tools: pala 0.4.11 → 0.4.12`).
+    pub my_repos: Vec<String>,
+    /// Packages named there too, wherever they come from.
+    pub my_packages: Vec<String>,
 }
 
 impl Default for Settings {
@@ -80,6 +87,8 @@ impl Default for Settings {
             window_theme: WindowTheme::Dark,
             aur_check: true,
             aur_forensic: true,
+            my_repos: vec!["frostlion".into()],
+            my_packages: Vec::new(),
         }
     }
 }
@@ -98,6 +107,14 @@ pub fn settings() -> &'static Settings {
         }
         s
     })
+}
+
+/// `a b, c` -> [a, b, c]
+fn words(v: &str) -> Vec<String> {
+    v.split([' ', ',', '\t'])
+        .filter(|w| !w.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 fn yes_no(v: &str) -> Option<bool> {
@@ -135,6 +152,16 @@ impl Settings {
                     warnings.push(format!("line {}: empty terminal", n + 1));
                 } else {
                     self.terminal = v.to_string();
+                }
+                continue;
+            }
+            if key == "my_repos" || key == "my_packages" {
+                // a list: "frostlion, mine" (empty is fine)
+                let v = words(value.split('#').next().unwrap_or(""));
+                if key == "my_repos" {
+                    self.my_repos = v;
+                } else {
+                    self.my_packages = v;
                 }
                 continue;
             }
@@ -226,6 +253,10 @@ mod tests {
         s.apply("[options]\naur_helper = none\nterminal = wezterm start --  # mine\n");
         assert!(!s.aur);
         assert_eq!(s.terminal, "wezterm start --");
+        assert_eq!(s.my_repos, ["frostlion"]);
+        s.apply("[options]\nmy_repos = frostlion, mine\nmy_packages = virshadmin dlss5-vklayer\n");
+        assert_eq!(s.my_repos, ["frostlion", "mine"]);
+        assert_eq!(s.my_packages, ["virshadmin", "dlss5-vklayer"]);
     }
 
     #[test]

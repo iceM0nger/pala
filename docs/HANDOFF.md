@@ -21,6 +21,12 @@ release when they say "release" or give a version number.
 
 ## Open
 
+- 2026-12-23, Claude Code (asked by the FrostLion session, approved by the
+  user): `pala -Qu <pkg>` fresh without root (`src/outdated.rs`),
+  `pala repo add/list/remove` (`src/repo.rs`), `:: Your tools:` line after
+  updates (`my_repos`, `my_packages`). Tests pass; replayed with fake
+  checkupdates/pacman-conf/pacman-key and a real gpg key file. Not yet run
+  against the real /etc/pacman.conf or the [frostlion] server.
 - 2026-12-22, Claude Code (requested by the FrostLion session): AUR malware
   check before builds (`src/aurscan.rs`), `pala aur-check`, aur-malware-check
   run after AUR builds with logs in /var/log/pala. Fixture tests pass, a sweep

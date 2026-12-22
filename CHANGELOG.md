@@ -6,6 +6,19 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `pala -Qu <package>...`: is it outdated? Fresh and without root, through
+  `checkupdates` and the AUR, with pacman's output and exit status (0 when
+  outdated, 1 when not), so apps can show "update available" without polling
+  GitHub. `-Qu` with no package is still plain pacman.
+- `pala repo add <name> --server <url> --key <fingerprint|file>`: adds a
+  third-party repo such as `[frostlion]`: imports and locally signs its key,
+  backs up pacman.conf and appends the section at the end (lowest priority),
+  signed packages required. `pala repo list`, `pala repo remove <name>`
+  (only sections pala added). No server is built in.
+- `:: Your tools: pala 0.4.11 → 0.4.12 · ...` after an update: packages from
+  the repos in `my_repos` (default `frostlion`) and those in `my_packages`.
+
 ## [0.4.12] - 2026-12-22
 
 ### Added
