@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.11] - 2026-12-22
+
 ### Added
 - AUR malware check before every AUR build (install, `-Sua`, `-Syu`): pala
   reads each PKGBUILD, `.install` script, helper script and `.SRCINFO` as
@@ -302,7 +304,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.10...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.11...HEAD
+[0.4.11]: https://github.com/iceM0nger/pala/releases/tag/v0.4.11
 [0.4.10]: https://github.com/iceM0nger/pala/releases/tag/v0.4.10
 [0.4.9]: https://github.com/iceM0nger/pala/releases/tag/v0.4.9
 [0.4.8]: https://github.com/iceM0nger/pala/releases/tag/v0.4.8
