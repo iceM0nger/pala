@@ -21,6 +21,10 @@ release when they say "release" or give a version number.
 
 ## Open
 
+- 2026-12-23, Claude Code (reported by the FrostLion session from a live-VM
+  `pala -Syu`): no echoed `y` line, restart list limited to files of this
+  run's packages (`after::package_files`), notes wrapped at words
+  (`ui::wrap`). Unit tests pass; not yet seen in a real run.
 - 2026-12-23, Claude Code (asked by the FrostLion session, approved by the
   user): `pala -Qu <pkg>` fresh without root (`src/outdated.rs`),
   `pala repo add/list/remove` (`src/repo.rs`), `:: Your tools:` line after

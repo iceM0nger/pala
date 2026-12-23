@@ -700,6 +700,50 @@ pub fn print_my_tools(steps: &[Step]) {
     crate::txlog::line(&line);
 }
 
+/// Terminal width (80 when it is not a terminal).
+pub fn width() -> usize {
+    let (_, w) = console::Term::stdout().size();
+    if w == 0 { 80 } else { w as usize }
+}
+
+/// Lines of at most `width` columns, broken between words (a word longer
+/// than a line is cut). Leading spaces of the text are kept on each line.
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(20);
+    let indent: String = text.chars().take_while(|c| *c == ' ').collect();
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for word in text.split_whitespace() {
+        let mut word = word.to_string();
+        loop {
+            let len = console::measure_text_width(&cur);
+            let wl = console::measure_text_width(&word);
+            if cur.is_empty() {
+                cur = format!("{indent}{word}");
+                word.clear();
+            } else if len + 1 + wl <= width {
+                cur.push(' ');
+                cur.push_str(&word);
+                word.clear();
+            } else {
+                out.push(std::mem::take(&mut cur));
+                continue;
+            }
+            // A single word wider than the line: cut it.
+            while console::measure_text_width(&cur) > width {
+                let cut: String = cur.chars().take(width).collect();
+                cur = cur.chars().skip(width).collect();
+                out.push(cut);
+            }
+            break;
+        }
+    }
+    if !cur.is_empty() || out.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 /// Print above a progress bar, or plainly when the bar is hidden
 /// (not a terminal): a hidden bar would swallow the line.
 pub fn line(pb: &ProgressBar, text: impl AsRef<str>) {
@@ -728,6 +772,21 @@ pub fn warn(msg: impl std::fmt::Display) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wraps_at_words() {
+        let t =
+            "Restart Plasma after the update so the blur effect loads, LightlyShaders users too";
+        let w = wrap(t, 30);
+        assert!(w.iter().all(|l| l.chars().count() <= 30), "{w:?}");
+        assert_eq!(w.join(" "), t);
+        assert_eq!(
+            wrap("  indented note here and more", 20),
+            ["  indented note here", "  and more"]
+        );
+        assert_eq!(wrap("short", 40), ["short"]);
+        assert!(wrap(&"x".repeat(50), 20).iter().all(|l| l.len() <= 20));
+    }
 
     #[test]
     fn names_your_tools() {

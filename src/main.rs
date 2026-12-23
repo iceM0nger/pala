@@ -799,7 +799,16 @@ fn transaction(label: &str, specs: Vec<(Vec<String>, Vec<String>)>, opts: TxOpts
         aurscan::forensic();
     }
     if all_done.iter().any(|s| !s.is_remove()) {
-        after::report(!opts.assume_yes && std::io::IsTerminal::is_terminal(&std::io::stdin()));
+        let changed: Vec<String> = all_done
+            .iter()
+            .flat_map(|s| &s.changes)
+            .filter(|c| c.action != plan::Action::Remove)
+            .map(|c| c.name.clone())
+            .collect();
+        after::report(
+            !opts.assume_yes && std::io::IsTerminal::is_terminal(&std::io::stdin()),
+            &changed,
+        );
     }
     if sysupgrade && settings::settings().cleanup {
         cleanup(opts, false)?;

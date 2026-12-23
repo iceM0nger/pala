@@ -1,7 +1,7 @@
 //! After an upgrade: config files to merge (.pacnew / .pacsave), services
 //! still running replaced code, and whether the running kernel is gone.
 use console::style;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 /// `*.pacnew` / `*.pacsave` files under `root` (normally /etc).
@@ -29,14 +29,45 @@ pub fn pacnew_files(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// A process map that still uses a replaced file from /usr.
-pub fn uses_deleted(maps: &str) -> bool {
+/// A process map that still uses a file from /usr that this transaction
+/// replaced (`replaced`: the files of the packages it installed). A deleted
+/// file no package of this run owns (an earlier update, a live system's
+/// overlay) is not this update's doing, so it is left out.
+pub fn uses_deleted(maps: &str, replaced: &HashSet<String>) -> bool {
     maps.lines().any(|l| {
-        l.ends_with(" (deleted)")
-            && l.split_whitespace()
-                .nth(5)
-                .is_some_and(|p| p.starts_with("/usr/"))
+        let Some(path) = l.strip_suffix(" (deleted)") else {
+            return false;
+        };
+        // the path: everything after the 5th field (it may contain spaces)
+        let path = path
+            .split_whitespace()
+            .skip(5)
+            .collect::<Vec<_>>()
+            .join(" ");
+        path.starts_with("/usr/") && replaced.contains(&path)
     })
+}
+
+/// Files owned by these packages (`pacman -Qlq`), as /proc/<pid>/maps names
+/// them.
+pub fn package_files(names: &[String]) -> HashSet<String> {
+    if names.is_empty() {
+        return HashSet::new();
+    }
+    let out = crate::pacman::command()
+        .arg("-Qlq")
+        .args(names)
+        .env("LC_ALL", "C")
+        .stderr(std::process::Stdio::null())
+        .output();
+    out.map(|o| {
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .filter(|l| l.starts_with("/usr/") && !l.ends_with('/'))
+            .map(String::from)
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 /// The systemd unit of a process from /proc/<pid>/cgroup: a system service,
@@ -50,7 +81,7 @@ pub fn system_unit(cgroup: &str) -> Option<String> {
 }
 
 /// (system services, number of other processes) still running replaced code.
-pub fn stale_processes(proc_root: &Path) -> (BTreeSet<String>, usize) {
+pub fn stale_processes(proc_root: &Path, replaced: &HashSet<String>) -> (BTreeSet<String>, usize) {
     let me = std::process::id().to_string();
     let mut units = BTreeSet::new();
     let mut others = 0;
@@ -65,7 +96,7 @@ pub fn stale_processes(proc_root: &Path) -> (BTreeSet<String>, usize) {
         let Ok(maps) = std::fs::read_to_string(e.path().join("maps")) else {
             continue;
         };
-        if !uses_deleted(&maps) {
+        if !uses_deleted(&maps, replaced) {
             continue;
         }
         match std::fs::read_to_string(e.path().join("cgroup"))
@@ -159,7 +190,8 @@ fn is_root() -> bool {
 
 /// After an upgrade. `interactive`: a person is at the terminal, so pala may
 /// offer to merge config files and restart services (never with --noconfirm).
-pub fn report(interactive: bool) {
+/// `changed`: the packages this run installed or upgraded.
+pub fn report(interactive: bool, changed: &[String]) {
     if !crate::settings::settings().after_upgrade {
         return;
     }
@@ -240,7 +272,12 @@ pub fn report(interactive: bool) {
     }
 
     // Services and other processes still running replaced code.
-    let (units, others) = stale_processes(Path::new("/proc"));
+    let replaced = package_files(changed);
+    let (units, others) = if replaced.is_empty() {
+        (BTreeSet::new(), 0)
+    } else {
+        stale_processes(Path::new("/proc"), &replaced)
+    };
     if !units.is_empty() || others > 0 {
         println!(
             "\n{} {} {}",
@@ -363,13 +400,31 @@ mod tests {
 
     #[test]
     fn detects_replaced_libraries() {
+        let replaced: HashSet<String> = [
+            "/usr/lib/libssl.so.3",
+            "/usr/lib/qt6/plugins/kwin/effects/better blur.so",
+        ]
+        .map(String::from)
+        .into();
         let maps = "7f00-7f10 r-xp 00000000 103:02 123 /usr/lib/libssl.so.3 (deleted)\n";
-        assert!(uses_deleted(maps));
+        assert!(uses_deleted(maps, &replaced));
+        assert!(!uses_deleted(maps, &HashSet::new()));
+        assert!(uses_deleted(
+            "7f00-7f10 r-xp 00000000 103:02 9 /usr/lib/qt6/plugins/kwin/effects/better blur.so (deleted)\n",
+            &replaced
+        ));
+        // deleted, but not by this update (live overlay, an earlier one)
         assert!(!uses_deleted(
-            "7f00-7f10 rw-s 00000000 00:01 9 /memfd:wayland (deleted)\n"
+            "7f00-7f10 r-xp 00000000 00:1f 77 /usr/lib/libnm.so.0 (deleted)\n",
+            &replaced
         ));
         assert!(!uses_deleted(
-            "7f00-7f10 r-xp 00000000 103:02 123 /usr/lib/libc.so.6\n"
+            "7f00-7f10 rw-s 00000000 00:01 9 /memfd:wayland (deleted)\n",
+            &replaced
+        ));
+        assert!(!uses_deleted(
+            "7f00-7f10 r-xp 00000000 103:02 123 /usr/lib/libssl.so.3\n",
+            &replaced
         ));
     }
 

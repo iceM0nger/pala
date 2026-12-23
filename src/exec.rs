@@ -126,6 +126,12 @@ fn pump_prompts(mut r: impl Read + Send + 'static, tx: mpsc::Sender<Msg>) {
     });
 }
 
+/// The line right after an answered question that only repeats the answer
+/// (pacman echoes what it read from a pipe).
+fn is_echo(answer: Option<&str>, line: &str) -> bool {
+    answer.is_some_and(|a| line.trim() == a.trim())
+}
+
 fn is_prompt(text: &str) -> bool {
     text.ends_with("[Y/n] ") || text.ends_with("[y/N] ") || text.ends_with("): ")
 }
@@ -200,9 +206,18 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
     pb.enable_steady_tick(std::time::Duration::from_millis(120));
 
     let mut errors = Vec::new();
+    // pacman prints the answer it reads from a pipe on a line of its own
+    // ("y"): its question is hidden or already shown, so drop the echo.
+    let mut echo: Option<String> = None;
     for msg in rx {
         let line = match msg {
-            Msg::Line(l) => l,
+            Msg::Line(l) => {
+                let was = echo.take();
+                if is_echo(was.as_deref(), &l) {
+                    continue;
+                }
+                l
+            }
             Msg::Prompt(q) => {
                 let answer = if is_final_question(&q) {
                     "y".to_string()
@@ -232,6 +247,7 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
                     let _ = writeln!(w, "{answer}");
                     let _ = w.flush();
                 }
+                echo = Some(answer);
                 continue;
             }
         };
@@ -293,8 +309,11 @@ pub fn run_step(step: &Step, assume_yes: bool) -> Result<Step> {
             // pala's own stdbuf preload, refused by 32-bit hook programs:
             // harmless, and not the package's message.
             Event::Other(o) if is_stdbuf_noise(o) => {}
+            // Install-script notes: wrapped at words, under the same indent.
             Event::Other(o) if !o.trim().is_empty() => {
-                crate::ui::line(&pb, format!("{:>12} {}", "", style(o).dim()))
+                for l in crate::ui::wrap(o, crate::ui::width().saturating_sub(13)) {
+                    crate::ui::line(&pb, format!("{:>12} {}", "", style(l).dim()))
+                }
             }
             Event::Other(_) => {}
         }
@@ -507,6 +526,10 @@ mod tests {
         assert!(is_prompt(conflict));
         assert!(!is_final_question(conflict));
         assert!(is_prompt(":: Proceed with installation? [Y/n] "));
+        assert!(is_echo(Some("y"), "y"));
+        assert!(is_echo(Some(""), ""));
+        assert!(!is_echo(Some("y"), "yes, Plasma restarts"));
+        assert!(!is_echo(None, "y"));
         assert!(is_final_question(":: Proceed with installation? [Y/n] "));
         assert!(is_final_question(
             ":: Do you want to remove these packages? [Y/n] "

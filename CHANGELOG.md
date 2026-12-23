@@ -6,6 +6,15 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- A lone `y` line after the transaction: pacman's echo of the answer pala
+  gives to its final question is no longer shown.
+- *Still running old code* listed services the update never touched (13 on
+  a live system): it now only names processes using files of the packages
+  this run installed or upgraded.
+- Long install-script notes wrapped in the middle of words at the terminal
+  edge: they now wrap between words, under the same indent.
+
 ## [0.4.13] - 2026-12-23
 
 ### Added
