@@ -14,6 +14,15 @@ and pala uses [Semantic Versioning](https://semver.org/).
   this run installed or upgraded.
 - Long install-script notes wrapped in the middle of words at the terminal
   edge: they now wrap between words, under the same indent.
+- `pala notifier disable` said "turned off" while a timer the system enables
+  for every account kept running: it now masks the timer for your account
+  (`enable` unmasks it), and `pala notifier status` says "enabled by the
+  system for every account".
+
+### Changed
+- The package ships `pala-check.service` and `pala-check.timer` in
+  `/usr/lib/systemd/user`, still off until `pala notifier enable`, which then
+  uses them instead of writing copies to `~/.config/systemd/user`.
 
 ## [0.4.13] - 2026-12-23
 

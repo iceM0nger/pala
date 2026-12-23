@@ -21,6 +21,12 @@ release when they say "release" or give a version number.
 
 ## Open
 
+- 2026-12-23, Claude Code (reported by the FrostLion session, whose package
+  enables pala-check.timer for every account): `pala notifier disable` masks
+  the timer when a system wants-link exists, `enable` unmasks, `status` says
+  who enabled it; packaging/arch now ships the units (off). Tests pass and a
+  replay with a fake systemctl shows the right calls; not yet run against a
+  real systemd user session.
 - 2026-12-23, Claude Code (reported by the FrostLion session from a live-VM
   `pala -Syu`): no echoed `y` line, restart list limited to files of this
   run's packages (`after::package_files`), notes wrapped at words

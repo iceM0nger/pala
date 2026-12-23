@@ -48,6 +48,9 @@ package() {
   install -Dm644 "$root/pala.conf"    "$pkgdir/etc/pala.conf"
   install -Dm644 "$root/packaging/hooks/pala-pre.hook"  "$pkgdir/usr/share/libalpm/hooks/pala-pre.hook"
   install -Dm644 "$root/packaging/hooks/pala-post.hook" "$pkgdir/usr/share/libalpm/hooks/pala-post.hook"
+  # The hourly update check, off until `pala notifier enable` turns it on.
+  install -Dm644 "$root/packaging/systemd/pala-check.service" "$pkgdir/usr/lib/systemd/user/pala-check.service"
+  install -Dm644 "$root/packaging/systemd/pala-check.timer"   "$pkgdir/usr/lib/systemd/user/pala-check.timer"
   install -Dm644 "$root/README.md"    "$pkgdir/usr/share/doc/pala/README.md"
   install -Dm644 "$root/CHANGELOG.md" "$pkgdir/usr/share/doc/pala/CHANGELOG.md"
   install -Dm644 "$root/docs/MERGING.md" "$pkgdir/usr/share/doc/pala/MERGING.md"

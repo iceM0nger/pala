@@ -247,6 +247,13 @@ a small file, so it costs nothing at startup.
 Repo checks use `checkupdates` (pacman-contrib), so the system databases are
 never touched. `pala notifier disable` turns it off.
 
+Some systems turn the notifier on for every account (the package links the
+timer into `/usr/lib/systemd/user/timers.target.wants`). There
+`pala notifier disable` masks the timer for your account, `pala notifier
+enable` unmasks it, and `pala notifier status` says whether the system or
+you turned it on. pala's own package ships the units in
+`/usr/lib/systemd/user` but leaves them off.
+
 ## Configuration
 
 Colors live in `pala.conf`. Files are read in this order, later ones win:

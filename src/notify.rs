@@ -468,14 +468,20 @@ pub fn enable() -> Result<()> {
     if is_root() {
         bail!("run `pala notifier enable` as your user, without sudo");
     }
-    let exe = std::env::current_exe().context("cannot find the pala binary")?;
-    let dir = unit_dir()?;
-    std::fs::create_dir_all(&dir)?;
-    std::fs::write(
-        dir.join(format!("{UNIT}.service")),
-        service_file(&exe.to_string_lossy()),
-    )?;
-    std::fs::write(dir.join(format!("{UNIT}.timer")), TIMER_FILE)?;
+    // Undo an earlier `disable` on a system that turns the timer on itself.
+    let _ = quiet_systemctl(&["unmask", &format!("{UNIT}.timer")]);
+    let dirs = system_dirs();
+    if packaged_unit(&dirs).is_none() {
+        // No units from the package: write our own copies.
+        let exe = std::env::current_exe().context("cannot find the pala binary")?;
+        let dir = unit_dir()?;
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(
+            dir.join(format!("{UNIT}.service")),
+            service_file(&exe.to_string_lossy()),
+        )?;
+        std::fs::write(dir.join(format!("{UNIT}.timer")), TIMER_FILE)?;
+    }
     systemctl(&["daemon-reload"])?;
     systemctl(&["enable", "--now", &format!("{UNIT}.timer")])?;
     let blue = style("::").blue().bold();
@@ -498,17 +504,103 @@ pub fn disable() -> Result<()> {
     if is_root() {
         bail!("run `pala notifier disable` as your user, without sudo");
     }
-    let _ = systemctl(&["disable", "--now", &format!("{UNIT}.timer")]);
+    let timer = format!("{UNIT}.timer");
+    let _ = quiet_systemctl(&["disable", "--now", &timer]);
     let dir = unit_dir()?;
     for ext in ["service", "timer"] {
         let _ = std::fs::remove_file(dir.join(format!("{UNIT}.{ext}")));
     }
     let _ = systemctl(&["daemon-reload"]);
-    println!("{} Update notifier turned off.", style("::").blue().bold());
+    let blue = style("::").blue().bold();
+    if system_enabled(&system_dirs()) {
+        // `disable` cannot remove a link the package put in
+        // /usr/lib/systemd/user: only a mask stops the timer.
+        systemctl(&["mask", "--now", &timer])
+            .context("could not turn off the timer the system enables")?;
+        println!("{blue} Update notifier turned off for your account.");
+        println!(
+            "   {}",
+            style(
+                "This system turns it on for every account; `pala notifier enable` brings it back."
+            )
+            .dim()
+        );
+    } else {
+        println!("{blue} Update notifier turned off.");
+    }
     Ok(())
 }
 
+/// Where packages and the admin put user units, admin first.
+fn system_dirs() -> Vec<PathBuf> {
+    match std::env::var_os("PALA_SYSTEMD_USER_DIRS") {
+        Some(v) => std::env::split_paths(&v).collect(),
+        None => vec![
+            PathBuf::from("/etc/systemd/user"),
+            PathBuf::from("/usr/lib/systemd/user"),
+        ],
+    }
+}
+
+/// The timer unit a package installed, if any.
+fn packaged_unit(dirs: &[PathBuf]) -> Option<PathBuf> {
+    dirs.iter()
+        .map(|d| d.join(format!("{UNIT}.timer")))
+        .find(|p| p.exists())
+}
+
+/// True when the system turns the timer on for every account: a wants-link
+/// next to the unit, which `systemctl --user disable` cannot remove.
+fn system_enabled(dirs: &[PathBuf]) -> bool {
+    dirs.iter().any(|d| {
+        d.join(format!("timers.target.wants/{UNIT}.timer"))
+            .symlink_metadata()
+            .is_ok()
+    })
+}
+
+fn quiet_systemctl(args: &[&str]) -> Result<()> {
+    let st = Command::new("systemctl")
+        .arg("--user")
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .context("failed to run systemctl")?;
+    if !st.success() {
+        bail!("systemctl --user {} failed", args.join(" "));
+    }
+    Ok(())
+}
+
+/// What `systemctl --user is-enabled` says about the timer.
+fn timer_state() -> String {
+    Command::new("systemctl")
+        .args(["--user", "is-enabled", &format!("{UNIT}.timer")])
+        .stderr(std::process::Stdio::null())
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// One status line from the unit state and whether the system enables it.
+fn state_line(state: &str, by_system: bool) -> String {
+    match state {
+        "masked" | "masked-runtime" => "turned off for your account (pala notifier enable)".into(),
+        _ if by_system => "on, enabled by the system for every account".into(),
+        "enabled" | "enabled-runtime" | "static" | "alias" | "indirect" | "generated" => {
+            "on".into()
+        }
+        _ => "off (pala notifier enable)".into(),
+    }
+}
+
 pub fn status() -> Result<()> {
+    println!(
+        "{} Update notifier: {}",
+        style("::").blue().bold(),
+        style(state_line(&timer_state(), system_enabled(&system_dirs()))).bold()
+    );
     let _ = Command::new("systemctl")
         .args([
             "--user",
@@ -601,6 +693,43 @@ mod tests {
             terminal_command("myterm --run", "x", none).unwrap(),
             vec!["myterm", "--run", "sh", "-c", "x"]
         );
+    }
+
+    #[test]
+    fn finds_units_the_system_enables() {
+        let tmp = std::env::temp_dir().join(format!("pala-units-{}", std::process::id()));
+        let (etc, usr) = (tmp.join("etc"), tmp.join("usr"));
+        std::fs::create_dir_all(usr.join("timers.target.wants")).unwrap();
+        std::fs::create_dir_all(&etc).unwrap();
+        let dirs = vec![etc.clone(), usr.clone()];
+        assert_eq!(packaged_unit(&dirs), None);
+        assert!(!system_enabled(&dirs));
+        std::fs::write(usr.join("pala-check.timer"), TIMER_FILE).unwrap();
+        assert_eq!(packaged_unit(&dirs), Some(usr.join("pala-check.timer")));
+        assert!(!system_enabled(&dirs));
+        std::os::unix::fs::symlink(
+            "../pala-check.timer",
+            usr.join("timers.target.wants/pala-check.timer"),
+        )
+        .unwrap();
+        assert!(system_enabled(&dirs));
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        assert!(state_line("enabled", true).contains("by the system"));
+        assert!(state_line("masked", true).starts_with("turned off"));
+        assert_eq!(state_line("enabled", false), "on");
+        assert!(state_line("disabled", false).starts_with("off"));
+    }
+
+    #[test]
+    fn packaged_units_match_the_written_ones() {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let svc = std::fs::read_to_string(format!("{root}/packaging/systemd/pala-check.service"))
+            .unwrap();
+        let timer =
+            std::fs::read_to_string(format!("{root}/packaging/systemd/pala-check.timer")).unwrap();
+        assert_eq!(svc, service_file("/usr/bin/pala"));
+        assert_eq!(timer, TIMER_FILE);
     }
 
     #[test]
