@@ -19,6 +19,26 @@ will happen, downloads in parallel, draws the progress and remembers what change
 
 Built for Arch Linux and CachyOS.
 
+## Screenshots
+
+pala's own output, with sample packages.
+
+**An upgrade that would break something is held back, the rest goes on**
+
+![pala -Syu --dry-run](docs/screenshots/plan.svg)
+
+**AUR packages are checked for malware before anything is built**
+
+![pala aur-check](docs/screenshots/aur-check.svg)
+
+**One search for the repos and the AUR** (list shortened)
+
+![pala -Ss ripgrep](docs/screenshots/search.svg)
+
+**Every transaction is remembered, and can be undone**
+
+![pala history](docs/screenshots/history.svg)
+
 ## Features
 
 - **pacman syntax**: `pala -Syu`, `pala -S pkg`, `pala -Rns pkg`, `pala -U file`.

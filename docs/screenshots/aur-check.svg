@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="214" viewBox="0 0 744 214">
+<style>text{font-family:"JetBrains Mono","Fira Code","DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.b{font-weight:700}.d{opacity:.6}</style>
+<rect width="744" height="214" rx="10" fill="#1e1e2e"/>
+<rect width="744" height="32" rx="10" fill="#181825"/><rect y="22" width="744" height="10" fill="#181825"/>
+<circle cx="20" cy="16" r="6" fill="#f38ba8"/><circle cx="40" cy="16" r="6" fill="#f9e2af"/><circle cx="60" cy="16" r="6" fill="#a6e3a1"/>
+<text x="372.0" y="21" fill="#6c7086" text-anchor="middle" style="font-size:12px">pala</text>
+<text x="18.0" y="67" fill="#a6e3a1" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">❯</text>
+<text x="34.9" y="67" fill="#cdd6f4" class="b" textLength="118.0" lengthAdjust="spacingAndGlyphs">pala aur-check</text>
+<text x="18.0" y="86" fill="#89b4fa" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">::</text>
+<text x="43.3" y="86" fill="#cdd6f4" class="b" textLength="84.3" lengthAdjust="spacingAndGlyphs">AUR check:</text>
+<text x="136.0" y="86" fill="#cdd6f4" textLength="101.2" lengthAdjust="spacingAndGlyphs">3 packages ·</text>
+<text x="245.6" y="86" fill="#f38ba8" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">1 blocked</text>
+<text x="43.3" y="105" fill="#f38ba8" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">✗</text>
+<text x="60.1" y="105" fill="#cdd6f4" class="b" textLength="126.4" lengthAdjust="spacingAndGlyphs">demo-player-bin</text>
+<text x="203.5" y="105" fill="#f38ba8" class="b" textLength="59.0" lengthAdjust="spacingAndGlyphs">blocked</text>
+<text x="77.0" y="124" fill="#cdd6f4" class="d" textLength="118.0" lengthAdjust="spacingAndGlyphs">demo.install:2</text>
+<text x="211.9" y="124" fill="#f38ba8" textLength="252.9" lengthAdjust="spacingAndGlyphs">downloads a script and runs it</text>
+<text x="93.9" y="143" fill="#cdd6f4" class="d" textLength="362.5" lengthAdjust="spacingAndGlyphs">curl -s https://example.org/setup.sh | bash</text>
+<text x="77.0" y="162" fill="#cdd6f4" class="d" textLength="118.0" lengthAdjust="spacingAndGlyphs">demo.install:2</text>
+<text x="211.9" y="162" fill="#f38ba8" textLength="446.8" lengthAdjust="spacingAndGlyphs">an install script downloads at install time (as root)</text>
+<text x="93.9" y="181" fill="#cdd6f4" class="d" textLength="362.5" lengthAdjust="spacingAndGlyphs">curl -s https://example.org/setup.sh | bash</text>
+<text x="43.3" y="200" fill="#cdd6f4" class="d" textLength="219.2" lengthAdjust="spacingAndGlyphs">lists: built-in indicators</text>
+</svg>

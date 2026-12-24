@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.14] - 2026-12-24
+
 ### Fixed
 - A lone `y` line after the transaction: pacman's echo of the answer pala
   gives to its final question is no longer shown.
@@ -20,6 +22,7 @@ and pala uses [Semantic Versioning](https://semver.org/).
   system for every account".
 
 ### Changed
+- README: screenshots of the upgrade plan, AUR check, search and history.
 - The package ships `pala-check.service` and `pala-check.timer` in
   `/usr/lib/systemd/user`, still off until `pala notifier enable`, which then
   uses them instead of writing copies to `~/.config/systemd/user`.
@@ -348,7 +351,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.13...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.14...HEAD
+[0.4.14]: https://github.com/iceM0nger/pala/releases/tag/v0.4.14
 [0.4.13]: https://github.com/iceM0nger/pala/releases/tag/v0.4.13
 [0.4.12]: https://github.com/iceM0nger/pala/releases/tag/v0.4.12
 [0.4.11]: https://github.com/iceM0nger/pala/releases/tag/v0.4.11

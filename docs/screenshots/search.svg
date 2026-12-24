@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="845" height="404" viewBox="0 0 845 404">
+<style>text{font-family:"JetBrains Mono","Fira Code","DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.b{font-weight:700}.d{opacity:.6}</style>
+<rect width="845" height="404" rx="10" fill="#1e1e2e"/>
+<rect width="845" height="32" rx="10" fill="#181825"/><rect y="22" width="845" height="10" fill="#181825"/>
+<circle cx="20" cy="16" r="6" fill="#f38ba8"/><circle cx="40" cy="16" r="6" fill="#f9e2af"/><circle cx="60" cy="16" r="6" fill="#a6e3a1"/>
+<text x="422.5" y="21" fill="#6c7086" text-anchor="middle" style="font-size:12px">pala</text>
+<text x="18.0" y="67" fill="#a6e3a1" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">❯</text>
+<text x="34.9" y="67" fill="#cdd6f4" class="b" textLength="134.9" lengthAdjust="spacingAndGlyphs">pala -Ss ripgrep</text>
+<text x="18.0" y="86" fill="#a040f0" class="b" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="60.1" y="86" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="68.6" y="86" fill="#3355ff" class="b" textLength="59.0" lengthAdjust="spacingAndGlyphs">ripgrep</text>
+<text x="136.0" y="86" fill="#1e8c1e" textLength="67.4" lengthAdjust="spacingAndGlyphs">15.1.0-1</text>
+<text x="211.9" y="86" fill="#94e2d5" class="b" textLength="92.7" lengthAdjust="spacingAndGlyphs">[installed]</text>
+<text x="51.7" y="105" fill="#cdd6f4" textLength="623.8" lengthAdjust="spacingAndGlyphs">A search tool that combines the usability of ag with the raw speed of grep</text>
+<text x="18.0" y="124" fill="#a040f0" class="b" textLength="42.1" lengthAdjust="spacingAndGlyphs">extra</text>
+<text x="60.1" y="124" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="68.6" y="124" fill="#3355ff" class="b" textLength="92.7" lengthAdjust="spacingAndGlyphs">ripgrep-all</text>
+<text x="169.7" y="124" fill="#1e8c1e" textLength="75.9" lengthAdjust="spacingAndGlyphs">0.10.10-1</text>
+<text x="51.7" y="143" fill="#cdd6f4" textLength="699.7" lengthAdjust="spacingAndGlyphs">rga: ripgrep, but also search in PDFs, E-Books, Office documents, zip, tar.gz, etc.</text>
+<text x="18.0" y="162" fill="#a040f0" class="b" textLength="25.3" lengthAdjust="spacingAndGlyphs">aur</text>
+<text x="43.3" y="162" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="51.7" y="162" fill="#3355ff" class="b" textLength="126.4" lengthAdjust="spacingAndGlyphs">ripgrep-all-git</text>
+<text x="186.6" y="162" fill="#1e8c1e" textLength="185.5" lengthAdjust="spacingAndGlyphs">0.10.10.462.g0f10fb9-1</text>
+<text x="380.5" y="162" fill="#cdd6f4" class="d" textLength="75.9" lengthAdjust="spacingAndGlyphs">(+3 0.49)</text>
+<text x="51.7" y="181" fill="#cdd6f4" textLength="699.7" lengthAdjust="spacingAndGlyphs">rga: ripgrep, but also search in PDFs, E-Books, Office documents, zip, tar.gz, etc.</text>
+<text x="18.0" y="200" fill="#a040f0" class="b" textLength="25.3" lengthAdjust="spacingAndGlyphs">aur</text>
+<text x="43.3" y="200" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="51.7" y="200" fill="#3355ff" class="b" textLength="101.2" lengthAdjust="spacingAndGlyphs">treegrep-bin</text>
+<text x="161.3" y="200" fill="#1e8c1e" textLength="59.0" lengthAdjust="spacingAndGlyphs">2.2.0-2</text>
+<text x="228.8" y="200" fill="#cdd6f4" class="d" textLength="75.9" lengthAdjust="spacingAndGlyphs">(+2 0.02)</text>
+<text x="51.7" y="219" fill="#cdd6f4" textLength="623.8" lengthAdjust="spacingAndGlyphs">Frontend for ripgrep that presents results in a tree format (pre-compiled)</text>
+<text x="18.0" y="238" fill="#a040f0" class="b" textLength="25.3" lengthAdjust="spacingAndGlyphs">aur</text>
+<text x="43.3" y="238" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="51.7" y="238" fill="#3355ff" class="b" textLength="92.7" lengthAdjust="spacingAndGlyphs">ripgrep-git</text>
+<text x="152.9" y="238" fill="#1e8c1e" textLength="168.6" lengthAdjust="spacingAndGlyphs">15.1.0.r4.57c190d5-1</text>
+<text x="329.9" y="238" fill="#cdd6f4" class="d" textLength="84.3" lengthAdjust="spacingAndGlyphs">(+13 0.00)</text>
+<text x="51.7" y="257" fill="#cdd6f4" textLength="775.6" lengthAdjust="spacingAndGlyphs">A search tool that combines the usability of The Silver Searcher with the raw speed of grep.</text>
+<text x="18.0" y="276" fill="#a040f0" class="b" textLength="25.3" lengthAdjust="spacingAndGlyphs">aur</text>
+<text x="43.3" y="276" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="51.7" y="276" fill="#3355ff" class="b" textLength="210.8" lengthAdjust="spacingAndGlyphs">the_platinum_searcher-bin</text>
+<text x="270.9" y="276" fill="#1e8c1e" textLength="59.0" lengthAdjust="spacingAndGlyphs">2.2.0-2</text>
+<text x="338.3" y="276" fill="#cdd6f4" class="d" textLength="75.9" lengthAdjust="spacingAndGlyphs">(+2 0.00)</text>
+<text x="51.7" y="295" fill="#cdd6f4" textLength="649.1" lengthAdjust="spacingAndGlyphs">A code search tool similar to ack, the_silver_searcher (ag) and ripgrep (rg).</text>
+<text x="18.0" y="314" fill="#a040f0" class="b" textLength="25.3" lengthAdjust="spacingAndGlyphs">aur</text>
+<text x="43.3" y="314" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="51.7" y="314" fill="#3355ff" class="b" textLength="75.9" lengthAdjust="spacingAndGlyphs">bgrep-bin</text>
+<text x="136.0" y="314" fill="#1e8c1e" textLength="59.0" lengthAdjust="spacingAndGlyphs">0.1.9-1</text>
+<text x="203.5" y="314" fill="#cdd6f4" class="d" textLength="75.9" lengthAdjust="spacingAndGlyphs">(+0 0.00)</text>
+<text x="51.7" y="333" fill="#cdd6f4" textLength="413.1" lengthAdjust="spacingAndGlyphs">Drop-in ripgrep replacement written in safe Blood</text>
+<text x="18.0" y="352" fill="#6c7086" textLength="8.4" lengthAdjust="spacingAndGlyphs">…</text>
+<text x="18.0" y="390" fill="#89b4fa" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">::</text>
+<text x="43.3" y="390" fill="#cdd6f4" class="b" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="60.1" y="390" fill="#cdd6f4" textLength="101.2" lengthAdjust="spacingAndGlyphs">in the repos</text>
+<text x="169.7" y="390" fill="#cdd6f4" class="d" textLength="8.4" lengthAdjust="spacingAndGlyphs">·</text>
+<text x="186.6" y="390" fill="#cdd6f4" class="b" textLength="16.9" lengthAdjust="spacingAndGlyphs">24</text>
+<text x="211.9" y="390" fill="#cdd6f4" textLength="84.3" lengthAdjust="spacingAndGlyphs">in the AUR</text>
+</svg>
