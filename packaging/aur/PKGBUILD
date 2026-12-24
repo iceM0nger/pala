@@ -1,7 +1,7 @@
 # Maintainer: iceM0nger <https://github.com/iceM0nger>
 pkgname=pala-pacman
 _name=pala
-pkgver=0.4.13
+pkgver=0.4.14
 pkgrel=1
 pkgdesc="A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo"
 arch=('x86_64')
@@ -20,7 +20,7 @@ conflicts=('pala-bin')
 backup=('etc/pala.conf')
 options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('057b6475076ccb0e809183ae49dfcb816eb30bc47c5c306d8cfab76e26e3cc2f')
+sha256sums=('42401ce39748f96449447c6a9bb5ba4ec1570ca4e46131c040a0cc3ee76621ad')
 
 prepare() {
   cd "$_name-$pkgver"
@@ -46,6 +46,9 @@ package() {
   install -Dm644 pala.conf           "$pkgdir/etc/pala.conf"
   install -Dm644 packaging/hooks/pala-pre.hook  "$pkgdir/usr/share/libalpm/hooks/pala-pre.hook"
   install -Dm644 packaging/hooks/pala-post.hook "$pkgdir/usr/share/libalpm/hooks/pala-post.hook"
+  # The hourly update check, off until `pala notifier enable` turns it on.
+  install -Dm644 packaging/systemd/pala-check.service "$pkgdir/usr/lib/systemd/user/pala-check.service"
+  install -Dm644 packaging/systemd/pala-check.timer   "$pkgdir/usr/lib/systemd/user/pala-check.timer"
   install -Dm644 README.md           "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 CHANGELOG.md        "$pkgdir/usr/share/doc/$pkgname/CHANGELOG.md"
   install -Dm644 docs/MERGING.md     "$pkgdir/usr/share/doc/pala/MERGING.md"

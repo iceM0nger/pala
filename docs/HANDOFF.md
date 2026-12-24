@@ -26,11 +26,11 @@ release when they say "release" or give a version number.
   the timer when a system wants-link exists, `enable` unmasks, `status` says
   who enabled it; packaging/arch now ships the units (off). Tests pass and a
   replay with a fake systemctl shows the right calls; not yet run against a
-  real systemd user session.
+  real systemd user session (shipped in 0.4.14).
 - 2026-12-23, Claude Code (reported by the FrostLion session from a live-VM
   `pala -Syu`): no echoed `y` line, restart list limited to files of this
   run's packages (`after::package_files`), notes wrapped at words
-  (`ui::wrap`). Unit tests pass; not yet seen in a real run.
+  (`ui::wrap`). Unit tests pass; shipped in 0.4.14, not yet seen in a real run.
 - 2026-12-23, Claude Code (asked by the FrostLion session, approved by the
   user): `pala -Qu <pkg>` fresh without root (`src/outdated.rs`),
   `pala repo add/list/remove` (`src/repo.rs`), `:: Your tools:` line after

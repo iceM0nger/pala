@@ -1,6 +1,6 @@
 pkgbase = pala-pacman
 	pkgdesc = A new fresh look for pacman: Nala-style tables, parallel downloads, progress bars, history and undo
-	pkgver = 0.4.13
+	pkgver = 0.4.14
 	pkgrel = 1
 	url = https://github.com/iceM0nger/pala
 	arch = x86_64
@@ -22,7 +22,7 @@ pkgbase = pala-pacman
 	options = !lto
 	options = !debug
 	backup = etc/pala.conf
-	source = pala-pacman-0.4.13.tar.gz::https://github.com/iceM0nger/pala/archive/refs/tags/v0.4.13.tar.gz
-	sha256sums = 057b6475076ccb0e809183ae49dfcb816eb30bc47c5c306d8cfab76e26e3cc2f
+	source = pala-pacman-0.4.14.tar.gz::https://github.com/iceM0nger/pala/archive/refs/tags/v0.4.14.tar.gz
+	sha256sums = 42401ce39748f96449447c6a9bb5ba4ec1570ca4e46131c040a0cc3ee76621ad
 
 pkgname = pala-pacman
