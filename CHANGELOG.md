@@ -6,6 +6,12 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The orphan clean-up lists every package `-Rns` will remove, including the
+  dependencies only the orphans need, and asks with the full number.
+- The hint about build-only packages left after an AUR build is split into
+  short lines, with the command on a line of its own.
+
 ## [0.4.14] - 2026-12-24
 
 ### Fixed

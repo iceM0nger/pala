@@ -878,17 +878,19 @@ fn build_only_leftovers(plan: &AurPlan) {
     }
     let mark = style("::").blue().bold();
     if !crate::settings::settings().remove_makedeps {
+        println!("{mark} Only needed for the build, still installed:");
+        for l in crate::ui::wrap(&present.join(" "), crate::ui::width().saturating_sub(3)) {
+            println!("   {}", style(l).bold());
+        }
+        // The command stays on one line, however long: it is there to copy.
+        println!("   {}", style("remove them with:").dim());
         println!(
-            "{mark} Only needed for the build, still installed: {}",
-            style(present.join(" ")).bold()
+            "   {}",
+            style(format!("pala -Rns {}", present.join(" "))).dim()
         );
         println!(
             "   {}",
-            style(format!(
-                "remove them with: pala -Rns {}   (or set remove_makedeps = yes in pala.conf)",
-                present.join(" ")
-            ))
-            .dim()
+            style("or set remove_makedeps = yes in pala.conf").dim()
         );
         return;
     }

@@ -21,16 +21,12 @@ release when they say "release" or give a version number.
 
 ## Open
 
-- 2026-12-23, Claude Code (reported by the FrostLion session, whose package
-  enables pala-check.timer for every account): `pala notifier disable` masks
-  the timer when a system wants-link exists, `enable` unmasks, `status` says
-  who enabled it; packaging/arch now ships the units (off). Tests pass and a
-  replay with a fake systemctl shows the right calls; not yet run against a
-  real systemd user session (shipped in 0.4.14).
-- 2026-12-23, Claude Code (reported by the FrostLion session from a live-VM
-  `pala -Syu`): no echoed `y` line, restart list limited to files of this
-  run's packages (`after::package_files`), notes wrapped at words
-  (`ui::wrap`). Unit tests pass; shipped in 0.4.14, not yet seen in a real run.
+- 2026-12-24, Claude Code (reported by the FrostLion session): orphan clean-up
+  lists and counts everything `-Rns` removes (`clean::taken_along`), build-only
+  hint split into short lines. Tests pass; unreleased, not yet run with the
+  real pacman.
+- Word wrap of long install-script notes (`ui::wrap`, 0.4.14): unit test only,
+  not yet seen in a real run.
 - 2026-12-23, Claude Code (asked by the FrostLion session, approved by the
   user): `pala -Qu <pkg>` fresh without root (`src/outdated.rs`),
   `pala repo add/list/remove` (`src/repo.rs`), `:: Your tools:` line after
@@ -50,6 +46,11 @@ release when they say "release" or give a version number.
   with the real one (shipped in 0.4.9): try the next `pala -Syu --dry-run` that shows Blocked.
 
 ## Done
+
+- 0.4.14, confirmed by the FrostLion session on its live VM (2026-12-24):
+  no echoed `y`, restart list limited to this run's packages, and
+  `pala notifier disable/enable/status` with a system-enabled timer, also
+  after a reboot and with old unit copies in ~/.config.
 
 - 2026-12-09, claude.ai chat: `check` / `remove_makedeps` options,
   build-only dependencies named in the plan, `pala why`. Checked in Claude

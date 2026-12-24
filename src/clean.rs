@@ -105,6 +105,29 @@ pub fn orphans() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// What else `pacman -Rns <orphans>` takes along: packages only the orphans
+/// needed. From pacman's own plan, empty when it cannot be made.
+fn taken_along(orphans: &[String]) -> Vec<String> {
+    let mut args: Vec<String> = ["-Rs", "--print", "--print-format", "%n", "--"]
+        .map(String::from)
+        .into();
+    args.extend(orphans.iter().cloned());
+    crate::pacman::capture(&args)
+        .map(|out| not_listed(&out, orphans))
+        .unwrap_or_default()
+}
+
+fn not_listed(printed: &str, orphans: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = printed
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|n| !n.is_empty() && !orphans.contains(n))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 fn title(text: &str, detail: String) {
     println!(
         "\n{} {} {}",
@@ -132,16 +155,31 @@ pub fn run(conf: &PacConf, interactive: bool, auto: bool, verbose: bool) -> Resu
             &format!("Orphan packages ({})", orphans.len()),
             "installed as dependencies, needed by nothing now".into(),
         );
-        for o in &orphans {
+        let list = |names: &[String]| {
+            for n in names {
+                println!(
+                    "   {} {}",
+                    theme().name.paint(n, true),
+                    theme()
+                        .old_version
+                        .paint(installed.get(n).map_or("", |v| v.as_str()), false)
+                );
+            }
+        };
+        list(&orphans);
+        let along = taken_along(&orphans);
+        if !along.is_empty() {
             println!(
-                "   {} {}",
-                theme().name.paint(o, true),
-                theme()
-                    .old_version
-                    .paint(installed.get(o).map_or("", |v| v.as_str()), false)
+                "   {}",
+                style(format!("and {} only they need:", along.len())).dim()
             );
+            list(&along);
         }
-        if yes("Remove them (pacman -Rns)?")? {
+        let question = match orphans.len() + along.len() {
+            1 => "Remove it (pacman -Rns)?".to_string(),
+            n => format!("Remove these {n} packages (pacman -Rns)?"),
+        };
+        if yes(&question)? {
             remove_orphans = orphans;
         }
     }
@@ -239,6 +277,17 @@ pub fn run(conf: &PacConf, interactive: bool, auto: bool, verbose: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_what_goes_with_the_orphans() {
+        let orphans = vec!["extra-cmake-modules".to_string(), "vulkan-headers".into()];
+        let printed = "vulkan-headers\nextra-cmake-modules\nrhash\ncmake\ncppdap\n";
+        assert_eq!(
+            not_listed(printed, &orphans),
+            vec!["cmake", "cppdap", "rhash"]
+        );
+        assert!(not_listed("vulkan-headers\n", &orphans).is_empty());
+    }
 
     #[test]
     fn splits_cache_file_names() {
