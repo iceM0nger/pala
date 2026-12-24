@@ -23,8 +23,8 @@ release when they say "release" or give a version number.
 
 - 2026-12-24, Claude Code (reported by the FrostLion session): orphan clean-up
   lists and counts everything `-Rns` removes (`clean::taken_along`), build-only
-  hint split into short lines. Tests pass; unreleased, not yet run with the
-  real pacman.
+  hint split into short lines. Tests pass; shipped in 0.4.15, not yet run with
+  the real pacman.
 - Word wrap of long install-script notes (`ui::wrap`, 0.4.14): unit test only,
   not yet seen in a real run.
 - 2026-12-23, Claude Code (asked by the FrostLion session, approved by the

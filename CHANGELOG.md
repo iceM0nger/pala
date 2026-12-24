@@ -6,6 +6,8 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.15] - 2026-12-24
+
 ### Changed
 - The orphan clean-up lists every package `-Rns` will remove, including the
   dependencies only the orphans need, and asks with the full number.
@@ -357,7 +359,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.14...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.15...HEAD
+[0.4.15]: https://github.com/iceM0nger/pala/releases/tag/v0.4.15
 [0.4.14]: https://github.com/iceM0nger/pala/releases/tag/v0.4.14
 [0.4.13]: https://github.com/iceM0nger/pala/releases/tag/v0.4.13
 [0.4.12]: https://github.com/iceM0nger/pala/releases/tag/v0.4.12
