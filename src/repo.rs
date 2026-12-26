@@ -24,7 +24,7 @@ fn known(name: &str) -> Option<&'static str> {
     }
 }
 
-fn conf_path() -> PathBuf {
+pub fn conf_path() -> PathBuf {
     std::env::var_os("PALA_PACMAN_CONF_FILE")
         .map(PathBuf::from)
         .unwrap_or_else(|| "/etc/pacman.conf".into())

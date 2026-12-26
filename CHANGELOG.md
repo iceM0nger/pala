@@ -6,6 +6,16 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.16] - 2026-12-26
+
+### Fixed
+- A database that failed to sync was listed as "up to date": it now shows
+  `✗ failed`, or `! not updated` when a mirror could not be reached.
+
+### Added
+- When a database signature does not match, pala explains it: which mirror
+  looks half updated, and the mirrorlist line to turn off to use the next one.
+
 ## [0.4.15] - 2026-12-24
 
 ### Changed
@@ -359,7 +369,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.15...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.16...HEAD
+[0.4.16]: https://github.com/iceM0nger/pala/releases/tag/v0.4.16
 [0.4.15]: https://github.com/iceM0nger/pala/releases/tag/v0.4.15
 [0.4.14]: https://github.com/iceM0nger/pala/releases/tag/v0.4.14
 [0.4.13]: https://github.com/iceM0nger/pala/releases/tag/v0.4.13

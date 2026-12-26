@@ -20,6 +20,7 @@ mod plan;
 mod repo;
 mod search;
 mod settings;
+mod syncfail;
 mod theme;
 mod txlog;
 mod ui;

@@ -458,7 +458,19 @@ pub fn sync_dbs(level: usize, extra: &[String]) -> Result<()> {
     let list: Vec<String> = if repos.is_empty() { started } else { repos };
     for repo in &list {
         let changed = db_stamp(&sync_dir, repo) != before.get(repo).cloned().flatten();
-        let (mark, state) = if changed {
+        // Not every "up to date" is one: a failed database is unchanged too.
+        let failed = errors
+            .iter()
+            .any(|e| crate::syncfail::failed_repo(e, &list) == Some(repo.as_str()));
+        let unreached = !status.success()
+            && errors.iter().any(|e| {
+                crate::syncfail::failed_download(e).is_some_and(|(r, _)| r == repo.as_str())
+            });
+        let (mark, state) = if failed {
+            (style("✗").red().bold(), style("failed").red())
+        } else if unreached && !changed {
+            (style("!").yellow().bold(), style("not updated").yellow())
+        } else if changed {
             fetched += 1;
             (style("↓").cyan().bold(), style("updated").green())
         } else {
@@ -470,6 +482,7 @@ pub fn sync_dbs(level: usize, extra: &[String]) -> Result<()> {
         );
     }
     if !status.success() {
+        crate::syncfail::explain(&errors, &list, &sync_dir);
         bail!(
             "database sync failed ({status}){}",
             errors.first().map(|e| format!(": {e}")).unwrap_or_default()

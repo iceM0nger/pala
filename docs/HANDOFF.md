@@ -21,6 +21,12 @@ release when they say "release" or give a version number.
 
 ## Open
 
+- 2026-12-26, Claude Code (reported by the owner, mirror6.krfoss.org half
+  updated): failed databases show `✗ failed` / `! not updated` instead of "up
+  to date", and a signature mismatch is explained (`src/syncfail.rs`). Tests
+  pass, replayed with a fake pacman; shipped in 0.4.16, not yet seen with the
+  real one.
+
 - 2026-12-24, Claude Code (reported by the FrostLion session): orphan clean-up
   lists and counts everything `-Rns` removes (`clean::taken_along`), build-only
   hint split into short lines. Tests pass; shipped in 0.4.15, not yet run with
