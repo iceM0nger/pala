@@ -6,6 +6,13 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.17] - 2026-12-28
+
+### Changed
+- Questions, hints and help name pala commands (`pala -Rns`, `sudo pala -S
+  yad`) instead of the pacman ones. pacman still does the work underneath, and
+  its own errors still carry its name.
+
 ## [0.4.16] - 2026-12-26
 
 ### Fixed
@@ -369,7 +376,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.16...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.17...HEAD
+[0.4.17]: https://github.com/iceM0nger/pala/releases/tag/v0.4.17
 [0.4.16]: https://github.com/iceM0nger/pala/releases/tag/v0.4.16
 [0.4.15]: https://github.com/iceM0nger/pala/releases/tag/v0.4.15
 [0.4.14]: https://github.com/iceM0nger/pala/releases/tag/v0.4.14

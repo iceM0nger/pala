@@ -86,7 +86,7 @@ enum RepoCmd {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Install packages (pacman -S)
+    /// Install packages (pala -S)
     #[command(visible_alias = "i")]
     Install {
         #[arg(required = true)]
@@ -97,7 +97,7 @@ enum Cmd {
         #[command(flatten)]
         opts: TxOpts,
     },
-    /// Remove packages (pacman -R)
+    /// Remove packages (pala -R)
     #[command(visible_aliases = ["rm", "r"])]
     Remove {
         #[arg(required = true)]
@@ -108,7 +108,7 @@ enum Cmd {
         #[command(flatten)]
         opts: TxOpts,
     },
-    /// Refresh databases and upgrade the system (pacman -Syu)
+    /// Refresh databases and upgrade the system (pala -Syu)
     #[command(visible_aliases = ["up", "u", "update"])]
     Upgrade {
         /// Don't refresh the sync databases first
@@ -873,7 +873,7 @@ fn offer_viewer() {
             println!(
                 "{}",
                 style(
-                    "tip: install yad for a window you can search with Ctrl+F (sudo pacman -S yad)"
+                    "tip: install yad for a window you can search with Ctrl+F (sudo pala -S yad)"
                 )
                 .dim()
             );

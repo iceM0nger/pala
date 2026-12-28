@@ -76,7 +76,7 @@ pala's table shows the **Edited?** column. It comes from pacman, which keeps a
 checksum of every config file as the package shipped it:
 
 ```
-pacman -Qii pacman | grep -A20 'Backup Files'
+pala -Qii pacman | grep -A20 'Backup Files'
 ```
 
 - `MODIFIED   /etc/pacman.conf`: you (or a tool) changed it. Look with **V**,

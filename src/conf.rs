@@ -167,7 +167,7 @@ impl PacConf {
             println!("{} Removed stale lock", console::style("::").blue().bold());
             Ok(())
         } else {
-            bail!("the pacman database is locked ({})", lock.display())
+            bail!("the package database is locked ({})", lock.display())
         }
     }
 

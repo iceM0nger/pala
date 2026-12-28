@@ -78,7 +78,7 @@ fn dir_of(b: &Build) -> Result<PathBuf> {
 /// Clone, or update, the AUR git repo of every build.
 pub fn fetch(plan: &AurPlan) -> Result<()> {
     if !which("git") {
-        bail!("git is needed for AUR packages: sudo pacman -S git");
+        bail!("git is needed for AUR packages: sudo pala -S git");
     }
     let root = root().context("cannot find your home directory")?;
     as_user("mkdir")?.arg("-p").arg(&root).status()?;
@@ -604,7 +604,7 @@ fn package_with(program: &str) -> Option<String> {
 /// package files to install.
 fn build(b: &Build) -> Result<Vec<String>> {
     if !which("makepkg") {
-        bail!("makepkg is missing: sudo pacman -S --needed base-devel");
+        bail!("makepkg is missing: sudo pala -S --needed base-devel");
     }
     let dir = dir_of(b)?;
     let log_path = std::env::temp_dir().join(format!("pala-build-{}.log", b.base));
@@ -686,12 +686,12 @@ fn build(b: &Build) -> Result<Vec<String>> {
         for program in missing_programs(&tail_lines) {
             let hint = match package_with(&program) {
                 Some(pkg) => format!(
-                    "{program} is missing: it comes with {pkg} (sudo pacman -S {pkg}), \
+                    "{program} is missing: it comes with {pkg} (sudo pala -S {pkg}), \
                      then run pala again"
                 ),
                 None => format!(
-                    "{program} is missing: find its package with pacman -F {program} \
-                     (after sudo pacman -Fy)"
+                    "{program} is missing: find its package with pala -F {program} \
+                     (after sudo pala -Fy)"
                 ),
             };
             println!("   {} {hint}", style("hint:").cyan().bold());

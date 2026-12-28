@@ -144,7 +144,7 @@ pub fn fetch(changes: &[&Change], conf: &PacConf) -> Result<u64> {
     let failed = failed.into_inner().unwrap();
     if !failed.is_empty() {
         ui::warn(format!(
-            "could not download {}; pacman will try them itself",
+            "could not download {}; they will be tried again during the install",
             failed.join(", ")
         ));
     }

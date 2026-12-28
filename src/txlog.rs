@@ -217,7 +217,7 @@ pub fn viewer() -> Option<&'static str> {
 /// (not root), without waiting for it unless `wait`.
 pub fn window(file: &Path, title: &str, wait: bool) -> Result<()> {
     let Some(program) = viewer() else {
-        bail!("neither yad nor zenity is installed (sudo pacman -S yad)");
+        bail!("neither yad nor zenity is installed (sudo pala -S yad)");
     };
     // `window_theme`: GTK 3 reads GTK_THEME, zenity 4 (libadwaita) the
     // color scheme variable; "system" leaves both to the desktop.

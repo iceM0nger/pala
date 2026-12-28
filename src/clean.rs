@@ -176,8 +176,8 @@ pub fn run(conf: &PacConf, interactive: bool, auto: bool, verbose: bool) -> Resu
             list(&along);
         }
         let question = match orphans.len() + along.len() {
-            1 => "Remove it (pacman -Rns)?".to_string(),
-            n => format!("Remove these {n} packages (pacman -Rns)?"),
+            1 => "Remove it (pala -Rns)?".to_string(),
+            n => format!("Remove these {n} packages (pala -Rns)?"),
         };
         if yes(&question)? {
             remove_orphans = orphans;
