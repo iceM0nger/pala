@@ -24,7 +24,10 @@ release when they say "release" or give a version number.
 - 2027-01-02, Claude Code (asked by the owner): repos offered at the first run
   from files in `repos.d`, `pala repo check`, `pala repo setup`
   (`src/offers.rs`, `src/repo.rs`). Tests pass, replayed in a pty with a fake
-  pacman and pacman-key; shipped in 0.4.18, not yet run on a real system. Private
+  pacman and pacman-key; shipped in 0.4.18. The
+  FrostLion session checked it in its VM (add, commented out, asked once, wrong
+  key refused, `repo check`). Still open: a private repo answered "yes", and
+  turning a commented-out one on later. Private
   repos and LAN addresses belong in an offer file, never in this repository.
 
 - 2026-12-26, Claude Code (reported by the owner, mirror6.krfoss.org half

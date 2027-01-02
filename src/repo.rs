@@ -16,7 +16,9 @@ use std::process::Command;
 const MARK: &str = "# added by pala repo add";
 
 /// Marks a section pala wrote commented out (no access, or no answer).
-const OFF_MARK: &str = "# off: no access yet; to turn it on: sudo pala repo setup";
+const OFF_MARK: &str = "# off: no access or no answer yet; to turn it on: sudo pala repo setup";
+/// What 0.4.18 wrote, still recognized.
+const OLD_OFF_MARK: &str = "# off: no access yet; to turn it on: sudo pala repo setup";
 
 /// Repos pala knows by name. A repo without a public address yet (LAN
 /// only, like [frostlion] before its beta) still needs `--server`.
@@ -151,7 +153,7 @@ fn without_off(text: &str, name: &str) -> String {
     let head = format!("#[{name}]");
     let Some(mark) = lines
         .windows(2)
-        .position(|w| w[0] == OFF_MARK && w[1].trim() == head)
+        .position(|w| (w[0] == OFF_MARK || w[0] == OLD_OFF_MARK) && w[1].trim() == head)
     else {
         return text.to_string();
     };
@@ -445,6 +447,8 @@ mod tests {
         );
         assert_eq!(without_off(&format!("{CONF}{off}"), "private"), CONF);
         assert_eq!(without_off(&conf, "other"), conf);
+        let old = off.replace(OFF_MARK, OLD_OFF_MARK);
+        assert_eq!(without_off(&format!("{CONF}{old}"), "private"), CONF);
         // Someone's own comment is not pala's to remove.
         let own = format!("{CONF}\n#[private]\n#Server = x\n");
         assert_eq!(without_off(&own, "private"), own);

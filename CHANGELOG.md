@@ -6,6 +6,10 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- A repo written commented out is marked "no access or no answer yet"; it said
+  "no access" even when the server simply did not answer.
+
 ## [0.4.18] - 2027-01-02
 
 ### Added
