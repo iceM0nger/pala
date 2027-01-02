@@ -216,6 +216,8 @@ Once AUR registration reopens, `pala-pacman` will be on the AUR, and
 | `pala aur-check` | check the installed AUR packages for malware (also before every AUR build) |
 | `pala -Qu <package>...` | is it outdated? `name old -> new`, exit 0 if so, 1 if not; fresh and without root (see below) |
 | `pala repo add <name> --server <url> --key <key>` | add a third-party repo such as `[frostlion]` (`pala repo list`, `pala repo remove <name>`) |
+| `pala repo check` | does every repo answer and let you in? changes nothing |
+| `pala repo setup` | ask again about repos offered on this system (`--dry-run` only shows) |
 | `pala -Qua` | list pending AUR updates, `name old -> new` (`-Quaq`: names only), as paru and yay do |
 | `pala -Si bash`, `pala -Qi bash` … | passed straight to pacman |
 | `pala why nasm` | why a package is (or would be) installed: what needs it in the repos, and which installed AUR packages list it as a runtime, build or test dependency |
@@ -384,6 +386,28 @@ DatabaseOptional`; `--siglevel` changes it, and an unsigned repo needs
 `--siglevel 'Optional TrustAll'` spelled out). `pala repo list` shows the
 repos, `pala repo remove <name>` removes one that pala added (others: edit
 pacman.conf). Then `pala -Syu` loads it.
+
+`pala repo check` tests whether every repo answers and lets you in. It changes
+nothing and needs no root.
+
+**Repos offered at the first run.** A package (or you, as the admin) can offer
+a repo with a file in `/usr/share/pala/repos.d/` or `/etc/pala/repos.d/`:
+
+```ini
+[example]
+about       = Example tools
+server      = https://repo.example.org/$arch
+key         = /usr/share/pacman/keyrings/example.gpg
+fingerprint = 3F1E2A4B5C6D7E8F9A0B1C2D3E4F5A6B7C8D9E0F
+siglevel    = Required DatabaseOptional
+access      = members        # a private repo; leave out for an open one
+```
+
+The next `pala -Syu` in a terminal asks once whether to add it, and imports the
+key only if it has that fingerprint. For a private repo pala asks whether you
+have access. Without access, or when the repo does not answer, its section is
+written commented out, because one dead repo stops every update. Later,
+`sudo pala repo setup` asks again and turns it on.
 
 After an update, pala names your own tools again under the summary:
 `:: Your tools: pala 0.4.11 → 0.4.12 · virshadmin 1.2 → 1.3`. Your tools are

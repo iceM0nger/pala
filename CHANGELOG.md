@@ -6,6 +6,18 @@ and pala uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.18] - 2027-01-02
+
+### Added
+- Repos offered at the first run: a package or the admin puts a small file in
+  `/usr/share/pala/repos.d` or `/etc/pala/repos.d`, and the next `pala -Syu`
+  asks once whether to add that repo (signing key included). For a private
+  repo it asks whether you have access; without access, or when the repo does
+  not answer, the section is written commented out so updates keep working.
+- `pala repo setup` asks again and turns such a section on (`--dry-run` only
+  shows what would happen).
+- `pala repo check`: does every repo answer and let you in? Changes nothing.
+
 ## [0.4.17] - 2026-12-28
 
 ### Changed
@@ -376,7 +388,8 @@ First release.
 - `--dry-run` for every transaction.
 - Arch `PKGBUILD` and a GitHub release workflow.
 
-[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.17...HEAD
+[Unreleased]: https://github.com/iceM0nger/pala/compare/v0.4.18...HEAD
+[0.4.18]: https://github.com/iceM0nger/pala/releases/tag/v0.4.18
 [0.4.17]: https://github.com/iceM0nger/pala/releases/tag/v0.4.17
 [0.4.16]: https://github.com/iceM0nger/pala/releases/tag/v0.4.16
 [0.4.15]: https://github.com/iceM0nger/pala/releases/tag/v0.4.15

@@ -14,6 +14,7 @@ mod hook;
 mod merge;
 mod news;
 mod notify;
+mod offers;
 mod outdated;
 mod pacman;
 mod plan;
@@ -82,6 +83,18 @@ enum RepoCmd {
     },
     /// List the repos pacman uses
     List,
+    /// Test whether every repo answers and lets you in; changes nothing
+    Check {
+        /// Accepted for habit: the check never changes anything
+        #[arg(long, hide = true)]
+        dry_run: bool,
+    },
+    /// Ask again about the repos offered on this system
+    Setup {
+        /// Only show what would happen
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -324,6 +337,8 @@ fn run() -> Result<()> {
         }),
         Cmd::Repo(RepoCmd::Remove { name, noconfirm }) => repo::remove(&name, noconfirm),
         Cmd::Repo(RepoCmd::List) => repo::list(),
+        Cmd::Repo(RepoCmd::Check { .. }) => offers::check(),
+        Cmd::Repo(RepoCmd::Setup { dry_run }) => offers::setup(dry_run),
         Cmd::Check { notify } => notify::check(notify),
         Cmd::Notice => notify::notice(),
         Cmd::Diffprog { files } => after::diffprog(&files),
@@ -424,6 +439,7 @@ fn passthrough(args: &[String], needs_root: bool) -> Result<()> {
 /// `-Sy` (level 1) or `-Syy` (level 2, force).
 fn refresh(level: usize, extra: &[String], assume_yes: bool) -> Result<()> {
     PacConf::load()?.ensure_unlocked(assume_yes)?;
+    offers::first_run(assume_yes);
     exec::sync_dbs(level, extra)
 }
 

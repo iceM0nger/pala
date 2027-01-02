@@ -15,6 +15,9 @@ use std::process::Command;
 /// Marks the sections pala wrote, so `pala repo remove` only removes those.
 const MARK: &str = "# added by pala repo add";
 
+/// Marks a section pala wrote commented out (no access, or no answer).
+const OFF_MARK: &str = "# off: no access yet; to turn it on: sudo pala repo setup";
+
 /// Repos pala knows by name. A repo without a public address yet (LAN
 /// only, like [frostlion] before its beta) still needs `--server`.
 fn known(name: &str) -> Option<&'static str> {
@@ -30,7 +33,7 @@ pub fn conf_path() -> PathBuf {
         .unwrap_or_else(|| "/etc/pacman.conf".into())
 }
 
-fn valid_name(name: &str) -> bool {
+pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
         && name
@@ -39,7 +42,7 @@ fn valid_name(name: &str) -> bool {
         && !matches!(name, "options" | "local")
 }
 
-fn valid_server(url: &str) -> bool {
+pub fn valid_server(url: &str) -> bool {
     ["https://", "http://", "file://", "ftp://"]
         .iter()
         .any(|p| url.starts_with(p))
@@ -47,7 +50,7 @@ fn valid_server(url: &str) -> bool {
 }
 
 /// A 40-hex-digit OpenPGP fingerprint, spaces allowed.
-fn fingerprint(s: &str) -> Option<String> {
+pub fn fingerprint(s: &str) -> Option<String> {
     let f: String = s
         .chars()
         .filter(|c| !c.is_whitespace())
@@ -137,6 +140,78 @@ fn without(text: &str, name: &str) -> Option<String> {
     Some(s)
 }
 
+/// The commented-out section for a repo that cannot be used yet.
+fn off_section(name: &str, server: &str, siglevel: &str) -> String {
+    format!("\n{OFF_MARK}\n#[{name}]\n#SigLevel = {siglevel}\n#Server = {server}\n")
+}
+
+/// The text without the commented-out section pala wrote for `name`.
+fn without_off(text: &str, name: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let head = format!("#[{name}]");
+    let Some(mark) = lines
+        .windows(2)
+        .position(|w| w[0] == OFF_MARK && w[1].trim() == head)
+    else {
+        return text.to_string();
+    };
+    let mut end = mark + 2;
+    while end < lines.len()
+        && (lines[end].starts_with("#SigLevel =") || lines[end].starts_with("#Server ="))
+    {
+        end += 1;
+    }
+    let first = mark - usize::from(mark > 0 && lines[mark - 1].trim().is_empty());
+    let mut out = lines[..first].to_vec();
+    out.extend_from_slice(&lines[end..]);
+    out.join("\n") + "\n"
+}
+
+/// Put `add` at the end of pacman.conf, in place of a commented-out section
+/// for the same repo. Returns the backup.
+fn append_text(name: &str, add: &str) -> Result<PathBuf> {
+    let conf = conf_path();
+    let text = std::fs::read_to_string(&conf)
+        .with_context(|| format!("cannot read {}", conf.display()))?;
+    let saved = backup(&conf)?;
+    let mut new = without_off(&text, name);
+    if !new.ends_with('\n') {
+        new.push('\n');
+    }
+    new.push_str(add);
+    write(&conf, &new)?;
+    Ok(saved)
+}
+
+pub fn append(name: &str, server: &str, siglevel: &str, keys: &[String]) -> Result<PathBuf> {
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    append_text(name, &section(name, server, siglevel, keys, &today))
+}
+
+pub fn append_off(name: &str, server: &str, siglevel: &str) -> Result<()> {
+    append_text(name, &off_section(name, server, siglevel)).map(|_| ())
+}
+
+/// Import the keys (from `file`, else from the keyserver) and sign them
+/// locally. A key file must hold exactly the keys named.
+pub fn trust(keys: &[String], file: Option<&Path>) -> Result<()> {
+    if let Some(f) = file {
+        let found = file_fingerprints(f)?;
+        if found.len() != keys.len() || !found.iter().all(|k| keys.contains(k)) {
+            bail!("{} does not hold the expected key", f.display());
+        }
+        pacman_key(&["--add", &f.to_string_lossy()])?;
+    } else {
+        for k in keys {
+            pacman_key(&["--recv-keys", k])?;
+        }
+    }
+    for k in keys {
+        pacman_key(&["--lsign-key", k])?;
+    }
+    Ok(())
+}
+
 fn backup(conf: &Path) -> Result<PathBuf> {
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
     // Never overwrite an older backup (two changes in one second).
@@ -224,8 +299,6 @@ pub fn add(a: Add) -> Result<()> {
     crate::ensure_root()?;
 
     let conf = conf_path();
-    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let add = section(&name, &server, &siglevel, &keys, &today);
     println!(
         "{} {} [{name}]{}",
         style("::").blue().bold(),
@@ -249,25 +322,8 @@ pub fn add(a: Add) -> Result<()> {
         println!("Nothing changed.");
         return Ok(());
     }
-    if let Some(f) = &key_file {
-        pacman_key(&["--add", &f.to_string_lossy()])?;
-    } else {
-        for k in &keys {
-            pacman_key(&["--recv-keys", k])?;
-        }
-    }
-    for k in &keys {
-        pacman_key(&["--lsign-key", k])?;
-    }
-    let text = std::fs::read_to_string(&conf)
-        .with_context(|| format!("cannot read {}", conf.display()))?;
-    let saved = backup(&conf)?;
-    let mut new = text.clone();
-    if !new.ends_with('\n') {
-        new.push('\n');
-    }
-    new.push_str(&add);
-    write(&conf, &new)?;
+    trust(&keys, key_file.as_deref())?;
+    let saved = append(&name, &server, &siglevel, &keys)?;
     println!(
         "{} [{name}] added (old pacman.conf saved as {})",
         style("✔").green().bold(),
@@ -376,6 +432,22 @@ mod tests {
             Some("3F1E2A4B5C6D7E8F9A0B1C2D3E4F5A6B7C8D9E0F")
         );
         assert_eq!(fingerprint("ABCD1234"), None);
+    }
+
+    #[test]
+    fn turns_a_commented_section_on() {
+        let off = off_section("private", "file:///srv/p/$arch", "Required");
+        assert!(off.lines().all(|l| l.is_empty() || l.starts_with('#')));
+        let conf = format!("{CONF}{off}\n# mine\n[local-stuff]\nServer = file:///srv/repo\n");
+        assert_eq!(
+            without_off(&conf, "private"),
+            format!("{CONF}\n# mine\n[local-stuff]\nServer = file:///srv/repo\n")
+        );
+        assert_eq!(without_off(&format!("{CONF}{off}"), "private"), CONF);
+        assert_eq!(without_off(&conf, "other"), conf);
+        // Someone's own comment is not pala's to remove.
+        let own = format!("{CONF}\n#[private]\n#Server = x\n");
+        assert_eq!(without_off(&own, "private"), own);
     }
 
     #[test]
