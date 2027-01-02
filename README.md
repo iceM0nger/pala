@@ -7,6 +7,11 @@
 What [Nala](https://gitlab.com/volian/nala) is to apt, **pala** is to pacman:
 the same commands you already know, with a clean, colorful view of every transaction.
 
+[![Latest release](https://img.shields.io/github/v/release/iceM0nger/pala?label=latest)](https://github.com/iceM0nger/pala/releases/latest)
+[![CI](https://github.com/iceM0nger/pala/actions/workflows/ci.yml/badge.svg)](https://github.com/iceM0nger/pala/actions/workflows/ci.yml)
+
+[What's new](#whats-new) · [Install](#install) · [Changelog](CHANGELOG.md)
+
 ![pala -Syu](docs/demo.svg)
 
 </div>
@@ -18,6 +23,17 @@ checks signatures, runs hooks and reads `/etc/pacman.conf`. pala shows you what
 will happen, downloads in parallel, draws the progress and remembers what changed.
 
 Built for Arch Linux and CachyOS.
+
+## What's new
+
+- **0.4.18** (2027-01-02): repos can be offered at the first run, signing key
+  included; a private repo you have no access to is left commented out.
+  `pala repo check` tests every repo and changes nothing.
+- **0.4.17** (2026-12-28): questions, hints and help name pala commands.
+- **0.4.16** (2026-12-26): a database that failed to sync is shown as failed,
+  and pala explains when a mirror is only half updated.
+
+Everything else is in the [changelog](CHANGELOG.md).
 
 ## Screenshots
 
@@ -82,7 +98,11 @@ pala's own output, with sample packages.
   for; `pala clean` any time.
 - **Update notifier**: hourly checks with a notification that stays until you
   close it, reminders while updates wait, and a line in every new terminal.
-- **Live repo sync**: every repo listed as ✓ up to date or ↓ updated.
+- **Live repo sync**: every repo listed as ✓ up to date, ↓ updated or ✗ failed.
+  When a signature does not match because a mirror is half updated, pala names
+  the likely mirror and the line to turn off.
+- **Third-party repos**: `pala repo add` with its signing key, `pala repo check`
+  to test them all, and repos a package offers are asked about once.
 - **Parallel downloads** into pacman's cache, following `ParallelDownloads`,
   with fallback to every mirror of the repo.
 - **Framed progress bars** for downloads and installs, full terminal width.
